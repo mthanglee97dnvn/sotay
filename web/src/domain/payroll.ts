@@ -90,8 +90,8 @@ const monthLabel = (month: string) => { const [y, m] = month.split('-'); return 
 export function entryMail(x: PayEntry, row: PayRow): { subject: string; body: string } {
   return {
     subject: `Chấm công ${ddmm(x.date)}: ${x.item} – ${money(x.price)}`,
-    body: [`Chào ${row.name},`, '', 'Mình vừa ghi công cho bạn:', lineOf(x), '',
-      `Tháng ${monthLabel(monthOf(x.date))} tới giờ: ${row.count} bộ – ${money(row.total)}.`, 'Có gì chưa đúng bạn trả lời mail này cho mình nhé.', '', MAIL_END].join('\n'),
+    body: [`Chào ${row.name},`, '', 'MThanglee Studio vừa ghi công cho bạn:', lineOf(x), '',
+      `Tháng ${monthLabel(monthOf(x.date))} tới giờ: ${row.count} bộ – ${money(row.total)}.`, 'Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.', '', MAIL_END].join('\n'),
   }
 }
 
@@ -99,7 +99,7 @@ export function entryMail(x: PayEntry, row: PayRow): { subject: string; body: st
 export function paidMail(row: PayRow, month: string): { subject: string; body: string } {
   return {
     subject: `Đã thanh toán công tháng ${monthLabel(month)} – ${money(row.total)}`,
-    body: [`Chào ${row.name},`, '', `Mình đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`, '',
+    body: [`Chào ${row.name},`, '', `MThanglee Studio đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`, '',
       'Chi tiết:', ...row.entries.map(lineOf), '', 'Cảm ơn bạn nhiều!', MAIL_END].join('\n'),
   }
 }

@@ -295,11 +295,11 @@ var SoTay = (function(exports) {
 			body: [
 				`Chào ${row.name},`,
 				"",
-				"Mình vừa ghi công cho bạn:",
+				"MThanglee Studio vừa ghi công cho bạn:",
 				lineOf(x),
 				"",
 				`Tháng ${monthLabel(monthOf(x.date))} tới giờ: ${row.count} bộ – ${money(row.total)}.`,
-				"Có gì chưa đúng bạn trả lời mail này cho mình nhé.",
+				"Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.",
 				"",
 				MAIL_END
 			].join("\n")
@@ -312,7 +312,7 @@ var SoTay = (function(exports) {
 			body: [
 				`Chào ${row.name},`,
 				"",
-				`Mình đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`,
+				`MThanglee Studio đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`,
 				"",
 				"Chi tiết:",
 				...row.entries.map(lineOf),

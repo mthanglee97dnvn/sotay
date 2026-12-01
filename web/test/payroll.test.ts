@@ -66,11 +66,11 @@ Tổng: 2 bộ – 1.000.000đ`)
       subject: 'Chấm công 28/11: Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy – 600.000đ',
       body: `Chào Linh,
 
-Mình vừa ghi công cho bạn:
+MThanglee Studio vừa ghi công cho bạn:
 - 28/11 Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy (Hảo & Vy): 600.000đ
 
 Tháng 11/2026 tới giờ: 2 bộ – 1.200.000đ.
-Có gì chưa đúng bạn trả lời mail này cho mình nhé.
+Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.
 
 MThanglee Studio` })
   })
@@ -80,7 +80,7 @@ MThanglee Studio` })
       subject: 'Đã thanh toán công tháng 11/2026 – 1.000.000đ',
       body: `Chào Linh,
 
-Mình đã thanh toán công tháng 11/2026 cho bạn: 2 bộ – 1.000.000đ.
+MThanglee Studio đã thanh toán công tháng 11/2026 cho bạn: 2 bộ – 1.000.000đ.
 
 Chi tiết:
 - 05/11 Chỉnh sửa ảnh hôn phối phóng sự: 400.000đ
