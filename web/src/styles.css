@@ -385,3 +385,10 @@ span.consult, .wrow span.consult { cursor: inherit; min-height: 0; min-width: 0;
 .pay-set[data-item] > input.grow { flex: 1 1 100%; }
 .pay-set[data-item] .pay-price { margin-left: auto; }
 .payroll { padding-bottom: calc(var(--nav-h) + 96px); }
+.pay-paid { display: block; color: var(--solid); font-size: var(--fs-sm); font-weight: 600; }
+.pay-entries > .pay-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pay-entries > .pay-acts .btn { min-height: 44px; }
+.pay-person-set { flex-wrap: wrap; }
+.pay-person-set > input.grow { flex: 1 1 0; }
+.pay-person-set .pay-email { flex: 1 1 100%; min-height: 44px; }
+.pay-email[aria-invalid=true] { border-color: var(--late); }

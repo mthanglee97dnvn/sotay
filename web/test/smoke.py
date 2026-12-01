@@ -702,6 +702,59 @@ with sync_playwright() as p:
         expect(g.locator('.nav button[aria-current=page]')).to_have_text(re.compile('Sắp tới'))
         g.close()
     check('Chấm công: editing keeps the logged price; settings wait for the lists; non-admin never lands on it', payroll_guards)
+    def payroll_more():
+        seed = dict(SEED)
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh', 'email': 'linh@x.vn'}], 'items': [{'id': 'i3', 'name': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000}]}
+        # linked to a wedding that has since been hidden from Sổ Tay
+        seed['orgs/mthanglee/payroll/old'] = {'date': '2026-11-03', 'personId': 'p1', 'person': 'Linh', 'item': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000, 'weddingId': 'gone', 'weddingName': 'Hà & Minh', 'createdAt': 1, 'updatedAt': 1}
+        g = b.new_page(viewport={'width': 390, 'height': 844})
+        g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','payroll')")
+        g.goto(BASE)
+        row = g.get_by_role('button', name=re.compile('^Linh'))
+        row.click()
+        g.get_by_role('button', name='Sửa').click()
+        g.get_by_label('Ghi chú').fill('sửa màu')
+        g.get_by_role('button', name='Lưu').click(); g.wait_for_timeout(250)
+        e = g.evaluate("() => window.__store.get('orgs/mthanglee/payroll/old')")
+        assert e.get('weddingId') == 'gone' and e.get('weddingName') == 'Hà & Minh', e
+        # Đã trả: mark the month paid for Linh, then unmark
+        g.once('dialog', lambda d: d.dismiss())
+        g.get_by_role('button', name='Đánh dấu đã trả Linh').click(); g.wait_for_timeout(250)
+        expect(g.get_by_role('button', name=re.compile('^Linh'))).not_to_contain_text('Đã trả')
+        msgs = []
+        g.once('dialog', lambda d: (msgs.append(d.message), d.accept()))
+        g.get_by_role('button', name='Đánh dấu đã trả Linh').click()
+        expect(g.get_by_role('button', name=re.compile('^Linh'))).to_contain_text('Đã trả')
+        assert msgs and msgs[0].startswith('Đánh dấu đã trả tháng 11/2026 cho Linh: 1 bộ – 600.000đ?') and 'linh@x.vn' in msgs[0], msgs
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert cfg['paid']['2026-11']['p1'] > 0 and len(cfg['items']) == 1, cfg
+        g.get_by_role('button', name='Bỏ đánh dấu đã trả Linh').click()
+        expect(g.get_by_role('button', name=re.compile('^Linh'))).not_to_contain_text('Đã trả')
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert cfg['paid']['2026-11'] == {} and len(cfg['items']) == 1 and len(cfg['people']) == 1, cfg
+        g.close()
+    check('Chấm công: edits keep a hidden wedding link; a month can be marked paid per person', payroll_more)
+    def payroll_email():
+        seed = dict(SEED)
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
+        g = b.new_page(viewport={'width': 390, 'height': 844})
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','more')")
+        g.goto(BASE)
+        g.locator('main .item', has_text='Người edit và bảng giá').click()
+        em = g.get_by_label('Email của Linh')
+        em.fill('linh@'); em.press('Tab')
+        expect(em).to_have_attribute('aria-invalid', 'true')
+        em.fill(' Linh.Edit@Gmail.com '); em.press('Tab'); g.wait_for_timeout(250)
+        expect(em).to_have_attribute('aria-invalid', 'false')
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert cfg['people'][0]['email'] == 'linh.edit@gmail.com' and len(cfg['items']) == 1, cfg
+        expect(g.get_by_text('Nhập email để người edit nhận mail')).to_be_visible()
+        em.fill(''); em.press('Tab'); g.wait_for_timeout(250)
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert 'email' not in cfg['people'][0], cfg
+        g.close()
+    check('Chấm công settings: each editor has an email, checked and saved', payroll_email)
     def link_uses_saved_profile():
         g = page('admin@test.vn')
         g.get_by_text('Nguyễn Thị Thanh Hương', exact=False).first.click()
