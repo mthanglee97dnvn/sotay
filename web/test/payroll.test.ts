@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { money, parseMoney, monthOf, shiftMonth, monthTotals, statement, SEED_ITEMS, type PayEntry, type PayConfig } from '../src/domain/payroll'
+import { money, parseMoney, monthOf, shiftMonth, monthTotals, statement, paidState, SEED_ITEMS, type PayEntry, type PayConfig } from '../src/domain/payroll'
 
 const e = (o: Partial<PayEntry>): PayEntry => ({ id: Math.random().toString(36).slice(2), date: '2026-11-22', personId: 'p1', person: 'Linh', item: 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', price: 600000, createdAt: 1, updatedAt: 1, ...o })
 const cfg: PayConfig = { people: [{ id: 'p1', name: 'Linh' }, { id: 'p2', name: 'Hùng' }], items: SEED_ITEMS }
@@ -11,6 +11,11 @@ describe('payroll', () => {
     expect(money(0)).toBe('0đ')
     for (const s of ['600.000', '600000', '600k', '600K', ' 600 000 ']) expect(parseMoney(s)).toBe(600000)
     expect(parseMoney('1,2tr')).toBe(1200000)
+    expect(parseMoney('1tr2')).toBe(1200000)
+    expect(parseMoney('1tr25')).toBe(1250000)
+    expect(parseMoney('1tr')).toBe(1000000)
+    expect(parseMoney('2 triệu')).toBe(2000000)
+    expect(parseMoney('1tr2.5')).toBe(null)
     expect(parseMoney('')).toBe(null)
     expect(parseMoney('abc')).toBe(null)
   })
@@ -45,5 +50,13 @@ describe('payroll', () => {
 - 05/11 Chỉnh sửa ảnh hôn phối phóng sự: 400.000đ
 - 22/11 Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy (Trà My & Phát Lộc): 600.000đ
 Tổng: 2 bộ – 1.000.000đ`)
+  })
+  it('tells whether a person was paid for the month, and flags sets logged after paying', () => {
+    const rows = monthTotals([e({ createdAt: 100 }), e({ createdAt: 300 })], '2026-11', cfg)
+    expect(paidState(rows[0], '2026-11', cfg)).toEqual({ paid: false })
+    const paidCfg: PayConfig = { ...cfg, paid: { '2026-11': { p1: 200 } } }
+    expect(paidState(rows[0], '2026-11', paidCfg)).toEqual({ paid: true, at: 200, after: 1 })
+    expect(paidState(rows[0], '2026-11', { ...cfg, paid: { '2026-11': { p1: 400 } } })).toEqual({ paid: true, at: 400, after: 0 })
+    expect(paidState(rows[0], '2026-10', paidCfg)).toEqual({ paid: false })
   })
 })

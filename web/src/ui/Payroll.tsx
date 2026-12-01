@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks'
 import { signal } from '@preact/signals'
-import { payEntries, payConfig, payReady, savePayEntry, deletePayEntry } from '../data/payroll'
+import { payEntries, payConfig, payReady, savePayEntry, deletePayEntry, savePayList } from '../data/payroll'
 import { visibleWeddings } from '../data/weddings'
 import { coupleName } from '../domain/types'
-import { money, monthOf, monthTotals, shiftMonth, statement, type PayEntry } from '../domain/payroll'
+import { money, monthOf, monthTotals, paidState, shiftMonth, statement, type PayEntry } from '../domain/payroll'
 import { copyText } from './sheets'
 import { toast } from './toast'
 import { Sheet, go } from './Shell'
@@ -22,6 +22,12 @@ export function Payroll() {
   const rows = monthTotals(payEntries.value, m, payConfig.value)
   const total = rows.reduce((s, r) => s + r.total, 0), count = rows.reduce((s, r) => s + r.count, 0)
   const noPeople = payReady.value && !payConfig.value.people.some(p => !p.hidden)
+  const markPaid = (personId: string, on: boolean) => {
+    const paid = { ...(payConfig.value.paid ?? {}) }, mo = { ...(paid[m] ?? {}) }
+    if (on) mo[personId] = Date.now(); else delete mo[personId]
+    paid[m] = mo
+    void savePayList('paid', paid)
+  }
   const toggle = (id: string) => (open.value = open.value.includes(id) ? open.value.filter(x => x !== id) : [...open.value, id])
   return <main class="page payroll">
     <h1>Chấm công</h1>
@@ -36,9 +42,12 @@ export function Payroll() {
     {rows.length ? <div class="list">
       {rows.map(r => {
         const isOpen = open.value.includes(r.personId)
+        const ps = paidState(r, m, payConfig.value)
+        const paidAt = ps.paid ? new Date(ps.at) : null
         return <section class="pay-person" key={r.personId}>
           <button class="item" aria-expanded={isOpen} onClick={() => toggle(r.personId)}>
-            <span class="grow"><span class="title">{r.name}</span><span class="sub"> · {r.count} bộ</span></span>
+            <span class="grow"><span class="title">{r.name}</span><span class="sub"> · {r.count} bộ</span>
+              {ps.paid && <span class="pay-paid"> Đã trả {String(paidAt!.getDate()).padStart(2, '0')}/{String(paidAt!.getMonth() + 1).padStart(2, '0')}{ps.after ? ` · ${ps.after} bộ ghi sau khi trả` : ''}</span>}</span>
             <strong class="pay-money">{money(r.total)}</strong>
           </button>
           {isOpen && <div class="pay-entries">
@@ -50,7 +59,12 @@ export function Payroll() {
                 <button class="btn ghost sm danger" onClick={() => { if (confirm(`Xoá bộ ${x.item} ngày ${ddmm(x.date)} của ${r.name}?`)) deletePayEntry(x.id) }}>Xoá</button>
               </div>
             </div>)}
-            <button class="btn sm" onClick={async () => (await copyText(statement(r, m))) ? toast(`Đã copy bảng của ${r.name}`) : toast('Không copy được bảng', true)}>Copy bảng</button>
+            <div class="pay-acts">
+              <button class="btn sm" onClick={async () => (await copyText(statement(r, m))) ? toast(`Đã copy bảng của ${r.name}`) : toast('Không copy được bảng', true)}>Copy bảng</button>
+              {ps.paid
+                ? <button class="btn sm ghost" aria-label={`Bỏ đánh dấu đã trả ${r.name}`} onClick={() => markPaid(r.personId, false)}>Bỏ đánh dấu đã trả</button>
+                : <button class="btn sm ghost" aria-label={`Đánh dấu đã trả ${r.name}`} onClick={() => markPaid(r.personId, true)}>Đã trả tiền</button>}
+            </div>
           </div>}
         </section>
       })}
@@ -84,10 +98,12 @@ function EditEntry({ cur }: { cur: PayEntry | 'new' }) {
     const keep = cur !== 'new' && itemIdx === startIdx
     const it = keep ? undefined : items[+itemIdx]
     if (!it && !keep) return toast('Chọn hạng mục', true)
+    // A wedding hidden from Sổ Tay since logging keeps its link and name.
     const w = visibleWeddings.value.find(x => x.id === weddingId)
+    const keepW = !w && cur !== 'new' && weddingId && weddingId === cur.weddingId
     savePayEntry({ id: cur !== 'new' ? cur.id : undefined, createdAt: cur !== 'new' ? cur.createdAt : undefined, date, personId: p.id, person: p.name,
       item: it ? it.name : (cur as PayEntry).item, price: it ? it.price : (cur as PayEntry).price,
-      weddingId: w?.id, weddingName: w ? coupleName(w) : undefined, note: note.trim() || undefined })
+      weddingId: w?.id ?? (keepW ? cur.weddingId : undefined), weddingName: w ? coupleName(w) : keepW ? cur.weddingName : undefined, note: note.trim() || undefined })
     if (monthOf(date) !== month.value) month.value = monthOf(date)
     open.value = open.value.includes(p.id) ? open.value : [...open.value, p.id]
     toast(cur === 'new' ? 'Đã ghi công' : 'Đã lưu'); close()

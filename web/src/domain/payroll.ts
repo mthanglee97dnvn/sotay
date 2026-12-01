@@ -17,7 +17,8 @@ export interface PayEntry {
 }
 export interface PayPerson { id: string; name: string; hidden?: boolean }
 export interface PayItem { id: string; name: string; price: number; hidden?: boolean }
-export interface PayConfig { people: PayPerson[]; items: PayItem[] }
+/** paid[month][personId] = when the owner marked that month paid for that person. */
+export interface PayConfig { people: PayPerson[]; items: PayItem[]; paid?: Record<string, Record<string, number>> }
 
 export const SEED_ITEMS: PayItem[] = ([
   ['Chỉnh sửa ảnh đính hôn phóng sự – 2 máy', 400000],
@@ -36,6 +37,8 @@ export const money = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\
 /** "600.000", "600000", "600k", "1,2tr" → number of đồng; null if it isn't a sum. */
 export function parseMoney(s: string): number | null {
   const t = s.trim().toLowerCase().replace(/\s+/g, '').replace(/đ$/, '')
+  const tr = t.match(/^(\d+)(?:tr|triệu)(\d{1,3})$/) // "1tr2" = 1,2 triệu, "1tr25" = 1,25 triệu
+  if (tr) return Math.round(parseFloat(`${tr[1]}.${tr[2]}`) * 1000000)
   const m = t.match(/^(\d+(?:[.,]\d+)?)(k|tr|triệu)$/)
   if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * (m[2] === 'k' ? 1000 : 1000000))
   if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return +t.replace(/[.,]/g, '')
@@ -69,4 +72,10 @@ export function statement(row: PayRow, month: string): string {
   return [`CHẤM CÔNG THÁNG ${m}/${y} – ${row.name}`,
     ...row.entries.map(x => `- ${ddmm(x.date)} ${x.item}${x.weddingName ? ` (${x.weddingName})` : ''}: ${money(x.price)}`),
     `Tổng: ${row.count} bộ – ${money(row.total)}`].join('\n')
+}
+
+/** Whether the month was marked paid for this person, and how many sets were logged after that. */
+export function paidState(row: PayRow, month: string, cfg: PayConfig): { paid: false } | { paid: true; at: number; after: number } {
+  const at = cfg.paid?.[month]?.[row.personId]
+  return at ? { paid: true, at, after: row.entries.filter(x => x.createdAt > at).length } : { paid: false }
 }
