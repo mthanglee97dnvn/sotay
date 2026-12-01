@@ -11,6 +11,7 @@ beforeAll(() => {
 })
 
 const sv = (s: string) => ({ stringValue: s })
+const enc = (v: any): any => typeof v === 'string' ? sv(v) : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } } : { nullValue: null }
 const inviteDoc = (id: string, answers: Record<string, string> | null, extra: Record<string, unknown> = {}) => ({
   document: {
     name: `projects/sotay-mthanglee/databases/(default)/documents/invites/${id}`,
@@ -22,7 +23,7 @@ const inviteDoc = (id: string, answers: Record<string, string> | null, extra: Re
   },
 })
 
-function sandbox(docs: unknown[], opts: { mailThrows?: boolean; queryStatus?: number; locked?: boolean; props?: Record<string, string> } = {}) {
+function sandbox(docs: unknown[], opts: { mailThrows?: boolean; queryStatus?: number; locked?: boolean; props?: Record<string, string>; cong?: { config: any; entries: any[] } } = {}) {
   const mails: { subject: string }[] = [], patches: { url: string; body: any }[] = [], logs: string[] = [], queries: any[] = [], headers: any[] = []
   const store = { docs }
   const props: Record<string, string> = { ...(opts.props || {}) }
@@ -38,6 +39,10 @@ function sandbox(docs: unknown[], opts: { mailThrows?: boolean; queryStatus?: nu
     UrlFetchApp: {
       fetch: (url: string, o: any) => {
         headers.push(o.headers)
+        if (!o.method || o.method === 'get') {
+          if (url.includes('/payrollConfig/main')) return opts.cong ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ fields: enc(opts.cong.config).mapValue.fields }) } : { getResponseCode: () => 404, getContentText: () => '{}' }
+          if (url.includes('/payroll')) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ documents: (opts.cong?.entries || []).map((x: any) => ({ name: `projects/p/databases/(default)/documents/orgs/mthanglee/payroll/${x.id}`, fields: enc(x).mapValue.fields })) }) }
+        }
         if (url.endsWith(':runQuery')) { queries.push(JSON.parse(o.payload)); const st = opts.queryStatus ?? 200; return { getResponseCode: () => st, getContentText: () => st === 200 ? JSON.stringify(store.docs) : 'denied' } }
         patches.push({ url, body: JSON.parse(o.payload) })
         // reflect the patch so a second run sees it
@@ -111,5 +116,45 @@ describe('Apps Script runtime', () => {
     const s = sandbox([])
     expect(typeof s.ctx.caiDat).toBe('function')
     expect(typeof s.ctx.guiThu).toBe('function')
+  })
+
+  describe('chấm công mails', () => {
+    const NOW = Date.parse('2026-12-02T03:00:00Z')
+    const cfg = (paid = {}) => ({ people: [{ id: 'h', name: 'Hiếu Trần', email: 'hieu@x.com' }, { id: 't', name: 'Tân Tân' }], items: [], paid })
+    const ent = (id: string, o: any = {}) => ({ id, date: '2026-12-01', personId: 'h', person: 'Hiếu Trần', item: 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', price: 600000, createdAt: NOW + 1000, updatedAt: NOW, ...o })
+    it('first run only sets the start mark; later sets go to the editor once', () => {
+      const s = sandbox([], { cong: { config: cfg(), entries: [ent('old', { createdAt: NOW - 1000 })] } })
+      s.ctx.kiemTraPhieu()
+      expect(s.mails).toEqual([])
+      expect(s.props.congSince).toBeTruthy()
+      s.props.congSince = String(NOW)
+      const s2 = sandbox([], { props: { ...s.props }, cong: { config: cfg(), entries: [ent('old', { createdAt: NOW - 1000 }), ent('n1'), ent('n2', { personId: 't', person: 'Tân Tân' })] } })
+      s2.ctx.kiemTraPhieu()
+      expect(s2.mails.map((m: any) => [m.to, m.subject])).toEqual([['hieu@x.com', 'Chấm công 01/12: Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy – 600.000đ']])
+      expect((s2.mails[0] as any).name).toBe('MThanglee Studio')
+      s2.ctx.kiemTraPhieu()
+      expect(s2.mails).toHaveLength(1)
+    })
+    it('mails the statement once when a month is marked paid, and again only if marked anew', () => {
+      const props = { congSince: String(NOW + 5000) }
+      const s = sandbox([], { props, cong: { config: cfg({ '2026-12': { h: NOW + 9000 } }), entries: [ent('n1'), ent('n2', { date: '2026-12-02' })] } })
+      s.ctx.kiemTraPhieu()
+      expect(s.mails.map((m: any) => m.subject)).toEqual(['Đã thanh toán công tháng 12/2026 – 1.200.000đ'])
+      expect((s.mails[0] as any).body).toContain('- 02/12 Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy: 600.000đ')
+      s.ctx.kiemTraPhieu()
+      expect(s.mails).toHaveLength(1)
+    })
+    it('never re-mails an old set after it drops off the sent list', () => {
+      const s = sandbox([], { props: { congSince: '1', congSent: JSON.stringify({ old: 2 }) }, cong: { config: cfg(), entries: [ent('old', { createdAt: 2 })] } })
+      s.ctx.kiemTraPhieu()
+      s.ctx.kiemTraPhieu()
+      expect(s.mails).toEqual([])
+      expect(Number(s.props.congSince)).toBeGreaterThan(2)
+    })
+    it('does nothing without the chấm công settings', () => {
+      const s = sandbox([inviteDoc('t1', { bride: 'Linh' })])
+      s.ctx.kiemTraPhieu()
+      expect(s.mails).toHaveLength(1)
+    })
   })
 })

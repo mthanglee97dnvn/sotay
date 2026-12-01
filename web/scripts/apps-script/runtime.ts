@@ -1,6 +1,7 @@
 // Runs inside Google Apps Script (V8). Bundled into tools/apps-script/Code.gs.
 import { buildEmail } from '../../src/domain/notify'
 import { answersSig } from '../../src/domain/invite'
+import { entryMail, monthOf, monthTotals, paidMail, type PayConfig, type PayEntry } from '../../src/domain/payroll'
 
 declare const ScriptApp: any, UrlFetchApp: any, MailApp: any, Session: any, Logger: any, LockService: any, CacheService: any, PropertiesService: any
 
@@ -17,7 +18,7 @@ function decode(v: FsValue): unknown {
   return null
 }
 
-function call(url: string, method: string, payload?: unknown) {
+function call(url: string, method: string, payload?: unknown, allow404 = false) {
   const r = UrlFetchApp.fetch(url, {
     method, contentType: 'application/json', muteHttpExceptions: true,
     // Bill the call to the Sổ Tay project (the script's own default project has no Firestore API).
@@ -25,6 +26,7 @@ function call(url: string, method: string, payload?: unknown) {
     ...(payload ? { payload: JSON.stringify(payload) } : {}),
   })
   const code = r.getResponseCode()
+  if (allow404 && code === 404) return null
   if (code < 200 || code >= 300) throw new Error(`${method} ${code}: ${String(r.getContentText()).slice(0, 200)}`)
   return JSON.parse(r.getContentText() || '{}')
 }
@@ -72,7 +74,63 @@ export function kiemTraPhieu() {
     }
     if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại`)
     props.setProperty('lastCheck', startedAt.toISOString())
+    kiemTraCong(props)
   } finally { lock.releaseLock() }
+}
+
+const ORG_DOCS = `${DB}/orgs/mthanglee`
+const KEEP_MS = 40 * 24 * 3600 * 1000
+
+/** Chấm công: mail the editor when a set is logged for them (from the first run on) and when their month is marked paid. */
+function kiemTraCong(props: any) {
+  const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, 'get', undefined, true)
+  if (!cfgDoc) return // chấm công not set up yet
+  const cfg = decode({ mapValue: { fields: cfgDoc.fields } }) as PayConfig
+  const now = Date.now()
+  const since = Number(props.getProperty('congSince') || 0)
+  if (!since) { props.setProperty('congSince', String(now)); return } // first run: older sets are never mailed
+  const entries: PayEntry[] = []
+  let page = ''
+  do {
+    const r = call(`${ORG_DOCS}/payroll?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`, 'get')
+    for (const d of r.documents || []) entries.push({ ...(decode({ mapValue: { fields: d.fields } }) as PayEntry), id: String(d.name).split('/payroll/')[1] })
+    page = r.nextPageToken || ''
+  } while (page)
+  const emailOf = (pid: string) => cfg.people.find(p => p.id === pid)?.email?.trim()
+  const sent: Record<string, number> = JSON.parse(props.getProperty('congSent') || '{}')
+  const paidSent: Record<string, number> = JSON.parse(props.getProperty('congPaidSent') || '{}')
+  let failed = 0
+  for (const x of entries) {
+    if (!(x.createdAt > since) || sent[x.id]) continue
+    const to = emailOf(x.personId)
+    if (!to) { sent[x.id] = x.createdAt; continue }
+    try {
+      const row = monthTotals(entries.filter(y => y.createdAt <= x.createdAt), monthOf(x.date), cfg).find(r => r.personId === x.personId)!
+      const m = entryMail(x, row)
+      MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+      sent[x.id] = x.createdAt
+    } catch (e) { failed++; Logger.log('Lỗi khi gửi mail chấm công: ' + e) }
+  }
+  for (const [month, byPerson] of Object.entries(cfg.paid || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
+    const key = `${month}:${pid}`
+    if (!at || paidSent[key] === at || !(at > since)) continue
+    const to = emailOf(pid)
+    const row = monthTotals(entries, month, cfg).find(r => r.personId === pid)
+    if (!to || !row) { paidSent[key] = at; continue }
+    try {
+      const m = paidMail(row, month)
+      MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+      paidSent[key] = at
+    } catch (e) { failed++; Logger.log('Lỗi khi gửi mail đã thanh toán: ' + e) }
+  }
+  // Keep the sent lists small (Script Properties hold ~9KB per value). Moving the start mark past what
+  // we forget means a forgotten set can never qualify again.
+  props.setProperty('congSince', String(Math.max(since, now - KEEP_MS)))
+  for (const [k, t] of Object.entries(sent)) if (t < now - KEEP_MS) delete sent[k]
+  for (const [k, t] of Object.entries(paidSent)) if (t < now - KEEP_MS) delete paidSent[k]
+  props.setProperty('congSent', JSON.stringify(sent))
+  props.setProperty('congPaidSent', JSON.stringify(paidSent))
+  if (failed) throw new Error(`Có ${failed} mail chấm công chưa gửi được, lần sau sẽ thử lại`)
 }
 
 /** Run once after pasting: checks every minute from now on. */

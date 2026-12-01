@@ -244,6 +244,84 @@ var SoTay = (function(exports) {
 		return h1.toString(36) + h2.toString(36);
 	}
 	[...TEXT_KEYS, ...TIME_KEYS];
+	[
+		["Chỉnh sửa ảnh đính hôn phóng sự – 2 máy", 4e5],
+		["Chỉnh sửa ảnh đính hôn truyền thống", 25e4],
+		["Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy", 6e5],
+		["Chỉnh sửa ảnh cưới phóng sự cơ bản – 3 máy", 8e5],
+		["Chỉnh sửa ảnh tiệc báo hỷ phóng sự", 4e5],
+		["Chỉnh sửa ảnh tiệc báo hỷ truyền thống", 25e4],
+		["Chỉnh sửa ảnh hôn phối phóng sự", 4e5],
+		["Chỉnh sửa ảnh outdoor cơ bản – 2 máy", 6e5],
+		["Chỉnh sửa ảnh outdoor cơ bản – 3 máy", 9e5]
+	].map(([name, price], i) => ({
+		id: `i${i + 1}`,
+		name,
+		price
+	}));
+	const money = (n) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ`;
+	const monthOf = (date) => date.slice(0, 7);
+	const ddmm = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+	/** One row per person for the month, highest total first; names come from the current list (renames apply). */
+	function monthTotals(entries, month, cfg) {
+		const rows = /* @__PURE__ */ new Map();
+		for (const x of entries) {
+			if (monthOf(x.date) !== month) continue;
+			const r = rows.get(x.personId) ?? {
+				personId: x.personId,
+				name: cfg.people.find((p) => p.id === x.personId)?.name || x.person,
+				count: 0,
+				total: 0,
+				entries: []
+			};
+			r.count++;
+			r.total += x.price;
+			r.entries.push(x);
+			rows.set(x.personId, r);
+		}
+		for (const r of rows.values()) r.entries.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+		return [...rows.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"));
+	}
+	const MAIL_END = "MThanglee Studio";
+	const lineOf = (x) => `- ${ddmm(x.date)} ${x.item}${x.weddingName ? ` (${x.weddingName})` : ""}: ${money(x.price)}`;
+	const monthLabel = (month) => {
+		const [y, m] = month.split("-");
+		return `${m}/${y}`;
+	};
+	/** Mail to the editor when a set is logged for them (row = their month so far, including this set). */
+	function entryMail(x, row) {
+		return {
+			subject: `Chấm công ${ddmm(x.date)}: ${x.item} – ${money(x.price)}`,
+			body: [
+				`Chào ${row.name},`,
+				"",
+				"Mình vừa ghi công cho bạn:",
+				lineOf(x),
+				"",
+				`Tháng ${monthLabel(monthOf(x.date))} tới giờ: ${row.count} bộ – ${money(row.total)}.`,
+				"Có gì chưa đúng bạn trả lời mail này cho mình nhé.",
+				"",
+				MAIL_END
+			].join("\n")
+		};
+	}
+	/** Mail to the editor when the owner marks their month paid. */
+	function paidMail(row, month) {
+		return {
+			subject: `Đã thanh toán công tháng ${monthLabel(month)} – ${money(row.total)}`,
+			body: [
+				`Chào ${row.name},`,
+				"",
+				`Mình đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`,
+				"",
+				"Chi tiết:",
+				...row.entries.map(lineOf),
+				"",
+				"Cảm ơn bạn nhiều!",
+				MAIL_END
+			].join("\n")
+		};
+	}
 	// scripts/apps-script/runtime.ts
 	const DB = "https://firestore.googleapis.com/v1/projects/sotay-mthanglee/databases/(default)/documents";
 	function decode(v) {
@@ -255,7 +333,7 @@ var SoTay = (function(exports) {
 		if ("arrayValue" in v) return (v.arrayValue?.values || []).map(decode);
 		return null;
 	}
-	function call(url, method, payload) {
+	function call(url, method, payload, allow404 = false) {
 		const r = UrlFetchApp.fetch(url, {
 			method,
 			contentType: "application/json",
@@ -267,6 +345,7 @@ var SoTay = (function(exports) {
 			...payload ? { payload: JSON.stringify(payload) } : {}
 		});
 		const code = r.getResponseCode();
+		if (allow404 && code === 404) return null;
 		if (code < 200 || code >= 300) throw new Error(`${method} ${code}: ${String(r.getContentText()).slice(0, 200)}`);
 		return JSON.parse(r.getContentText() || "{}");
 	}
@@ -319,9 +398,88 @@ var SoTay = (function(exports) {
 			}
 			if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại`);
 			props.setProperty("lastCheck", startedAt.toISOString());
+			kiemTraCong(props);
 		} finally {
 			lock.releaseLock();
 		}
+	}
+	const ORG_DOCS = `${DB}/orgs/mthanglee`;
+	const KEEP_MS = 3456e6;
+	/** Chấm công: mail the editor when a set is logged for them (from the first run on) and when their month is marked paid. */
+	function kiemTraCong(props) {
+		const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, "get", void 0, true);
+		if (!cfgDoc) return;
+		const cfg = decode({ mapValue: { fields: cfgDoc.fields } });
+		const now = Date.now();
+		const since = Number(props.getProperty("congSince") || 0);
+		if (!since) {
+			props.setProperty("congSince", String(now));
+			return;
+		}
+		const entries = [];
+		let page = "";
+		do {
+			const r = call(`${ORG_DOCS}/payroll?pageSize=300${page ? "&pageToken=" + encodeURIComponent(page) : ""}`, "get");
+			for (const d of r.documents || []) entries.push({
+				...decode({ mapValue: { fields: d.fields } }),
+				id: String(d.name).split("/payroll/")[1]
+			});
+			page = r.nextPageToken || "";
+		} while (page);
+		const emailOf = (pid) => cfg.people.find((p) => p.id === pid)?.email?.trim();
+		const sent = JSON.parse(props.getProperty("congSent") || "{}");
+		const paidSent = JSON.parse(props.getProperty("congPaidSent") || "{}");
+		let failed = 0;
+		for (const x of entries) {
+			if (!(x.createdAt > since) || sent[x.id]) continue;
+			const to = emailOf(x.personId);
+			if (!to) {
+				sent[x.id] = x.createdAt;
+				continue;
+			}
+			try {
+				const m = entryMail(x, monthTotals(entries.filter((y) => y.createdAt <= x.createdAt), monthOf(x.date), cfg).find((r) => r.personId === x.personId));
+				MailApp.sendEmail({
+					to,
+					subject: m.subject,
+					body: m.body,
+					name: "MThanglee Studio"
+				});
+				sent[x.id] = x.createdAt;
+			} catch (e) {
+				failed++;
+				Logger.log("Lỗi khi gửi mail chấm công: " + e);
+			}
+		}
+		for (const [month, byPerson] of Object.entries(cfg.paid || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
+			const key = `${month}:${pid}`;
+			if (!at || paidSent[key] === at || !(at > since)) continue;
+			const to = emailOf(pid);
+			const row = monthTotals(entries, month, cfg).find((r) => r.personId === pid);
+			if (!to || !row) {
+				paidSent[key] = at;
+				continue;
+			}
+			try {
+				const m = paidMail(row, month);
+				MailApp.sendEmail({
+					to,
+					subject: m.subject,
+					body: m.body,
+					name: "MThanglee Studio"
+				});
+				paidSent[key] = at;
+			} catch (e) {
+				failed++;
+				Logger.log("Lỗi khi gửi mail đã thanh toán: " + e);
+			}
+		}
+		props.setProperty("congSince", String(Math.max(since, now - KEEP_MS)));
+		for (const [k, t] of Object.entries(sent)) if (t < now - KEEP_MS) delete sent[k];
+		for (const [k, t] of Object.entries(paidSent)) if (t < now - KEEP_MS) delete paidSent[k];
+		props.setProperty("congSent", JSON.stringify(sent));
+		props.setProperty("congPaidSent", JSON.stringify(paidSent));
+		if (failed) throw new Error(`Có ${failed} mail chấm công chưa gửi được, lần sau sẽ thử lại`);
 	}
 	/** Run once after pasting: checks every minute from now on. */
 	function caiDat() {

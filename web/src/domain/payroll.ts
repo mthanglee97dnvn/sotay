@@ -15,7 +15,7 @@ export interface PayEntry {
   createdAt: number
   updatedAt: number
 }
-export interface PayPerson { id: string; name: string; hidden?: boolean }
+export interface PayPerson { id: string; name: string; email?: string; hidden?: boolean }
 export interface PayItem { id: string; name: string; price: number; hidden?: boolean }
 /** paid[month][personId] = when the owner marked that month paid for that person. */
 export interface PayConfig { people: PayPerson[]; items: PayItem[]; paid?: Record<string, Record<string, number>> }
@@ -78,4 +78,28 @@ export function statement(row: PayRow, month: string): string {
 export function paidState(row: PayRow, month: string, cfg: PayConfig): { paid: false } | { paid: true; at: number; after: number } {
   const at = cfg.paid?.[month]?.[row.personId]
   return at ? { paid: true, at, after: row.entries.filter(x => x.createdAt > at).length } : { paid: false }
+}
+
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+
+const MAIL_END = 'MThanglee Studio'
+const lineOf = (x: PayEntry) => `- ${ddmm(x.date)} ${x.item}${x.weddingName ? ` (${x.weddingName})` : ''}: ${money(x.price)}`
+const monthLabel = (month: string) => { const [y, m] = month.split('-'); return `${m}/${y}` }
+
+/** Mail to the editor when a set is logged for them (row = their month so far, including this set). */
+export function entryMail(x: PayEntry, row: PayRow): { subject: string; body: string } {
+  return {
+    subject: `Chấm công ${ddmm(x.date)}: ${x.item} – ${money(x.price)}`,
+    body: [`Chào ${row.name},`, '', 'Mình vừa ghi công cho bạn:', lineOf(x), '',
+      `Tháng ${monthLabel(monthOf(x.date))} tới giờ: ${row.count} bộ – ${money(row.total)}.`, 'Có gì chưa đúng bạn trả lời mail này cho mình nhé.', '', MAIL_END].join('\n'),
+  }
+}
+
+/** Mail to the editor when the owner marks their month paid. */
+export function paidMail(row: PayRow, month: string): { subject: string; body: string } {
+  return {
+    subject: `Đã thanh toán công tháng ${monthLabel(month)} – ${money(row.total)}`,
+    body: [`Chào ${row.name},`, '', `Mình đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`, '',
+      'Chi tiết:', ...row.entries.map(lineOf), '', 'Cảm ơn bạn nhiều!', MAIL_END].join('\n'),
+  }
 }

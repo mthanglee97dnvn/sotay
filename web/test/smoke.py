@@ -729,6 +729,26 @@ with sync_playwright() as p:
         assert cfg['paid']['2026-11'] == {} and len(cfg['items']) == 1 and len(cfg['people']) == 1, cfg
         g.close()
     check('Chấm công: edits keep a hidden wedding link; a month can be marked paid per person', payroll_more)
+    def payroll_email():
+        seed = dict(SEED)
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
+        g = b.new_page(viewport={'width': 390, 'height': 844})
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','more')")
+        g.goto(BASE)
+        g.locator('main .item', has_text='Người edit và bảng giá').click()
+        em = g.get_by_label('Email của Linh')
+        em.fill('linh@'); em.press('Tab')
+        expect(em).to_have_attribute('aria-invalid', 'true')
+        em.fill(' Linh.Edit@Gmail.com '); em.press('Tab'); g.wait_for_timeout(250)
+        expect(em).to_have_attribute('aria-invalid', 'false')
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert cfg['people'][0]['email'] == 'linh.edit@gmail.com' and len(cfg['items']) == 1, cfg
+        expect(g.get_by_text('Nhập email để người edit nhận mail')).to_be_visible()
+        em.fill(''); em.press('Tab'); g.wait_for_timeout(250)
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert 'email' not in cfg['people'][0], cfg
+        g.close()
+    check('Chấm công settings: each editor has an email, checked and saved', payroll_email)
     def link_uses_saved_profile():
         g = page('admin@test.vn')
         g.get_by_text('Nguyễn Thị Thanh Hương', exact=False).first.click()

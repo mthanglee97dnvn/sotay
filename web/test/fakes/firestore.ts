@@ -45,9 +45,15 @@ function deepMerge(a: Data, b: Data): Data {
   }
   return o
 }
+// Like Firestore without ignoreUndefinedProperties: an undefined value anywhere is refused.
+function noUndefined(v: unknown, path = ''): void {
+  if (v === undefined) throw new Error(`Function setDoc() called with invalid data. Unsupported field value: undefined (found in field ${path})`)
+  if (Array.isArray(v)) v.forEach((x, i) => noUndefined(x, `${path}[${i}]`))
+  else if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) for (const [k, x] of Object.entries(v)) noUndefined(x, path ? `${path}.${k}` : k)
+}
 // mergeFields (like Firestore): the named top-level fields are replaced whole, everything else is kept.
-export const setDoc = (r: any, d: Data, o?: any) => write(r.path, () => store.set(r.path, o?.mergeFields ? { ...(store.get(r.path) || {}), ...Object.fromEntries(o.mergeFields.map((k: string) => [k, structuredClone(d[k])])) }
-  : o?.merge ? deepMerge(store.get(r.path) || {}, d) : deepMerge({}, d)))
+export const setDoc = (r: any, d: Data, o?: any) => (noUndefined(d), write(r.path, () => store.set(r.path, o?.mergeFields ? { ...(store.get(r.path) || {}), ...Object.fromEntries(o.mergeFields.map((k: string) => [k, structuredClone(d[k])])) }
+  : o?.merge ? deepMerge(store.get(r.path) || {}, d) : deepMerge({}, d))))
 export const updateDoc = (r: any, d: Data) => write(r.path, () => {
   const cur = structuredClone(store.get(r.path) || {})
   for (const [k, v] of Object.entries(d)) { const ps = k.split('.'); let o = cur; ps.slice(0, -1).forEach(p => (o = o[p] ??= {})); o[ps.at(-1)!] = v }
