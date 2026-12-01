@@ -63,7 +63,11 @@ export function Payroll() {
               <button class="btn sm" onClick={async () => (await copyText(statement(r, m))) ? toast(`Đã copy bảng của ${r.name}`) : toast('Không copy được bảng', true)}>Copy bảng</button>
               {ps.paid
                 ? <button class="btn sm ghost" aria-label={`Bỏ đánh dấu đã trả ${r.name}`} onClick={() => markPaid(r.personId, false)}>Bỏ đánh dấu đã trả</button>
-                : <button class="btn sm ghost" aria-label={`Đánh dấu đã trả ${r.name}`} onClick={() => markPaid(r.personId, true)}>Đã trả tiền</button>}
+                : <button class="btn sm ghost" aria-label={`Đánh dấu đã trả ${r.name}`} onClick={() => {
+                    // The mail can't be taken back, so say exactly what happens before it goes.
+                    const email = payConfig.value.people.find(p => p.id === r.personId)?.email
+                    if (confirm(`Đánh dấu đã trả tháng ${mo}/${y} cho ${r.name}: ${r.count} bộ – ${money(r.total)}?` + (email ? `\n${r.name} sẽ nhận mail báo đã thanh toán tại ${email}.` : ''))) markPaid(r.personId, true)
+                  }}>Đã trả tiền</button>}
             </div>
           </div>}
         </section>

@@ -11,6 +11,7 @@ type FsValue = { stringValue?: string; integerValue?: string; booleanValue?: boo
 function decode(v: FsValue): unknown {
   if ('stringValue' in v) return v.stringValue
   if ('integerValue' in v) return Number(v.integerValue)
+  if ('doubleValue' in v) return Number((v as { doubleValue?: number }).doubleValue)
   if ('booleanValue' in v) return v.booleanValue
   if ('timestampValue' in v) return v.timestampValue
   if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue?.fields || {}).map(([k, x]) => [k, decode(x)]))
@@ -45,12 +46,16 @@ export function kiemTraPhieu() {
     const last = props.getProperty('lastCheck')
     const since = new Date((last ? Date.parse(last) : startedAt.getTime() - 24 * 3600 * 1000) - MARGIN_MS).toISOString()
     // One range filter needs no composite index; org/status are checked below.
-    const rows = call(`${DB}:runQuery`, 'post', {
+    // If the forms can't be read at all, chấm công still runs before the error is reported.
+    let rows: any[] = []
+    try {
+      rows = call(`${DB}:runQuery`, 'post', {
       structuredQuery: {
         from: [{ collectionId: 'invites' }],
         where: { fieldFilter: { field: { fieldPath: 'submittedAt' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
       },
-    })
+      })
+    } catch (e) { try { kiemTraCong(props) } catch (c) { Logger.log(String(c)) } throw e }
     const to = Session.getEffectiveUser().getEmail()
     let failed = 0
     for (const row of rows || []) {
@@ -72,14 +77,19 @@ export function kiemTraPhieu() {
         call(`${DB}/invites/${encodeURIComponent(id)}?updateMask.fieldPaths=notifiedSig`, 'patch', { fields: { notifiedSig: { stringValue: sig } } })
       } catch (e) { failed++; Logger.log('Lỗi khi báo một phiếu: ' + e) }
     }
-    if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại`)
+    // Chấm công mails don't wait on the forms: a form that keeps failing must not hold them back.
+    let congError = ''
+    try { kiemTraCong(props) } catch (e) { congError = String(e) }
+    if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại` + (congError ? `. ${congError}` : ''))
     props.setProperty('lastCheck', startedAt.toISOString())
-    kiemTraCong(props)
+    if (congError) throw new Error(congError)
   } finally { lock.releaseLock() }
 }
 
 const ORG_DOCS = `${DB}/orgs/mthanglee`
-const KEEP_MS = 40 * 24 * 3600 * 1000
+const CONG_MARGIN_MS = 30 * 60 * 1000
+/** How long sent marks are kept; must be longer than the query margin. */
+const CONG_KEEP_MS = 2 * 24 * 3600 * 1000
 
 /** Chấm công: mail the editor when a set is logged for them (from the first run on) and when their month is marked paid. */
 function kiemTraCong(props: any) {
@@ -88,49 +98,65 @@ function kiemTraCong(props: any) {
   const cfg = decode({ mapValue: { fields: cfgDoc.fields } }) as PayConfig
   const now = Date.now()
   const since = Number(props.getProperty('congSince') || 0)
-  if (!since) { props.setProperty('congSince', String(now)); return } // first run: older sets are never mailed
-  const entries: PayEntry[] = []
-  let page = ''
-  do {
-    const r = call(`${ORG_DOCS}/payroll?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`, 'get')
-    for (const d of r.documents || []) entries.push({ ...(decode({ mapValue: { fields: d.fields } }) as PayEntry), id: String(d.name).split('/payroll/')[1] })
-    page = r.nextPageToken || ''
-  } while (page)
+  if (!since) { props.setProperty('congSince', String(now)); props.setProperty('congMark', String(now)); return } // first run: older sets are never mailed
+  // Free plan: 50,000 reads a day for everything. Only sets created since the last run are read
+  // (createdAt comes from the owner's phone, hence the margin); a whole month only when a mail needs it.
+  const mark = Number(props.getProperty('congMark') || since)
+  const fresh = queryPayroll([rangeFilter('createdAt', 'GREATER_THAN', { integerValue: String(mark - CONG_MARGIN_MS) })])
+  const months: Record<string, PayEntry[]> = {}
+  const monthEntries = (m: string) => months[m] ??= queryPayroll([
+    rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: `${m}-01` }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: `${m}-31` })])
   const emailOf = (pid: string) => cfg.people.find(p => p.id === pid)?.email?.trim()
   const sent: Record<string, number> = JSON.parse(props.getProperty('congSent') || '{}')
   const paidSent: Record<string, number> = JSON.parse(props.getProperty('congPaidSent') || '{}')
+  // Saved right after each mail, so a later failure can never send the same mail again.
+  const saveSent = () => props.setProperty('congSent', JSON.stringify(sent))
+  const savePaid = () => props.setProperty('congPaidSent', JSON.stringify(paidSent))
   let failed = 0
-  for (const x of entries) {
+  for (const x of fresh.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!(x.createdAt > since) || sent[x.id]) continue
     const to = emailOf(x.personId)
-    if (!to) { sent[x.id] = x.createdAt; continue }
+    if (!to) continue // no email yet: nothing to send
     try {
-      const row = monthTotals(entries.filter(y => y.createdAt <= x.createdAt), monthOf(x.date), cfg).find(r => r.personId === x.personId)!
+      const month = monthOf(x.date)
+      const row = monthTotals(monthEntries(month).filter(y => y.createdAt <= x.createdAt), month, cfg).find(r => r.personId === x.personId)
+      if (!row) continue
       const m = entryMail(x, row)
       MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
-      sent[x.id] = x.createdAt
+      sent[x.id] = x.createdAt; saveSent()
     } catch (e) { failed++; Logger.log('Lỗi khi gửi mail chấm công: ' + e) }
   }
   for (const [month, byPerson] of Object.entries(cfg.paid || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
     const key = `${month}:${pid}`
     if (!at || paidSent[key] === at || !(at > since)) continue
-    const to = emailOf(pid)
-    const row = monthTotals(entries, month, cfg).find(r => r.personId === pid)
-    if (!to || !row) { paidSent[key] = at; continue }
     try {
-      const m = paidMail(row, month)
-      MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
-      paidSent[key] = at
+      const to = emailOf(pid)
+      const row = to ? monthTotals(monthEntries(month), month, cfg).find(r => r.personId === pid) : undefined
+      if (to && row) {
+        const m = paidMail(row, month)
+        MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+      }
+      paidSent[key] = at; savePaid()
     } catch (e) { failed++; Logger.log('Lỗi khi gửi mail đã thanh toán: ' + e) }
   }
-  // Keep the sent lists small (Script Properties hold ~9KB per value). Moving the start mark past what
-  // we forget means a forgotten set can never qualify again.
-  props.setProperty('congSince', String(Math.max(since, now - KEEP_MS)))
-  for (const [k, t] of Object.entries(sent)) if (t < now - KEEP_MS) delete sent[k]
-  for (const [k, t] of Object.entries(paidSent)) if (t < now - KEEP_MS) delete paidSent[k]
-  props.setProperty('congSent', JSON.stringify(sent))
-  props.setProperty('congPaidSent', JSON.stringify(paidSent))
+  // Keep the lists small: anything older than the query window can't come back, so forget it
+  // and move the start mark past it.
+  const keepFrom = now - CONG_KEEP_MS
+  props.setProperty('congSince', String(Math.max(since, keepFrom)))
+  for (const [k, t] of Object.entries(sent)) if (t < keepFrom) delete sent[k]
+  for (const [k, t] of Object.entries(paidSent)) if (t < keepFrom) delete paidSent[k]
+  saveSent(); savePaid()
+  props.setProperty('congMark', String(now))
   if (failed) throw new Error(`Có ${failed} mail chấm công chưa gửi được, lần sau sẽ thử lại`)
+}
+
+type Filter = { fieldFilter: { field: { fieldPath: string }; op: string; value: FsValue } }
+const rangeFilter = (fieldPath: string, op: string, value: FsValue): Filter => ({ fieldFilter: { field: { fieldPath }, op, value } })
+/** Sets matching the filters (range filters on one field need no extra index). */
+function queryPayroll(filters: Filter[]): PayEntry[] {
+  const rows = call(`${ORG_DOCS}:runQuery`, 'post', { structuredQuery: { from: [{ collectionId: 'payroll' }], where: filters.length > 1 ? { compositeFilter: { op: 'AND', filters } } : filters[0] } })
+  return (rows || []).filter((r: { document?: unknown }) => r.document).map((r: { document: { name: string; fields: Record<string, FsValue> } }) =>
+    ({ ...(decode({ mapValue: { fields: r.document.fields } }) as PayEntry), id: String(r.document.name).split('/payroll/')[1] }))
 }
 
 /** Run once after pasting: checks every minute from now on. */

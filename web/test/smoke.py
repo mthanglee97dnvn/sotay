@@ -704,7 +704,7 @@ with sync_playwright() as p:
     check('Chấm công: editing keeps the logged price; settings wait for the lists; non-admin never lands on it', payroll_guards)
     def payroll_more():
         seed = dict(SEED)
-        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000}]}
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh', 'email': 'linh@x.vn'}], 'items': [{'id': 'i3', 'name': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000}]}
         # linked to a wedding that has since been hidden from Sổ Tay
         seed['orgs/mthanglee/payroll/old'] = {'date': '2026-11-03', 'personId': 'p1', 'person': 'Linh', 'item': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000, 'weddingId': 'gone', 'weddingName': 'Hà & Minh', 'createdAt': 1, 'updatedAt': 1}
         g = b.new_page(viewport={'width': 390, 'height': 844})
@@ -719,8 +719,14 @@ with sync_playwright() as p:
         e = g.evaluate("() => window.__store.get('orgs/mthanglee/payroll/old')")
         assert e.get('weddingId') == 'gone' and e.get('weddingName') == 'Hà & Minh', e
         # Đã trả: mark the month paid for Linh, then unmark
+        g.once('dialog', lambda d: d.dismiss())
+        g.get_by_role('button', name='Đánh dấu đã trả Linh').click(); g.wait_for_timeout(250)
+        expect(g.get_by_role('button', name=re.compile('^Linh'))).not_to_contain_text('Đã trả')
+        msgs = []
+        g.once('dialog', lambda d: (msgs.append(d.message), d.accept()))
         g.get_by_role('button', name='Đánh dấu đã trả Linh').click()
         expect(g.get_by_role('button', name=re.compile('^Linh'))).to_contain_text('Đã trả')
+        assert msgs and msgs[0].startswith('Đánh dấu đã trả tháng 11/2026 cho Linh: 1 bộ – 600.000đ?') and 'linh@x.vn' in msgs[0], msgs
         cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
         assert cfg['paid']['2026-11']['p1'] > 0 and len(cfg['items']) == 1, cfg
         g.get_by_role('button', name='Bỏ đánh dấu đã trả Linh').click()
