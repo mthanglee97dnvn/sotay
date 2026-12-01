@@ -439,7 +439,7 @@ var SoTay = (function(exports) {
 		const mark = Number(props.getProperty("congMark") || since);
 		const fresh = queryPayroll([rangeFilter("createdAt", "GREATER_THAN", { integerValue: String(mark - CONG_MARGIN_MS) })]);
 		const months = {};
-		const monthEntries = (m) => months[m] ??= queryPayroll([rangeFilter("date", "GREATER_THAN_OR_EQUAL", { stringValue: `${m}-01` }), rangeFilter("date", "LESS_THAN_OR_EQUAL", { stringValue: `${m}-31` })]);
+		const monthEntries = (m) => months[m] || (months[m] = queryPayroll([rangeFilter("date", "GREATER_THAN_OR_EQUAL", { stringValue: `${m}-01` }), rangeFilter("date", "LESS_THAN_OR_EQUAL", { stringValue: `${m}-31` })]));
 		const emailOf = (pid) => cfg.people.find((p) => p.id === pid)?.email?.trim();
 		const sent = JSON.parse(props.getProperty("congSent") || "{}");
 		const paidSent = JSON.parse(props.getProperty("congPaidSent") || "{}");

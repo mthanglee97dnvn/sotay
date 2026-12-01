@@ -204,3 +204,9 @@ describe('Apps Script runtime', () => {
     })
   })
 })
+
+describe('Apps Script syntax', () => {
+  it('uses no logical assignment (??= ||= &&=), which Apps Script refuses to save', () => {
+    expect(code).not.toMatch(/\?\?=|\|\|=|&&=/)
+  })
+})

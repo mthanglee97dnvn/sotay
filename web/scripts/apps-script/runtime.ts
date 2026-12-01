@@ -104,8 +104,8 @@ function kiemTraCong(props: any) {
   const mark = Number(props.getProperty('congMark') || since)
   const fresh = queryPayroll([rangeFilter('createdAt', 'GREATER_THAN', { integerValue: String(mark - CONG_MARGIN_MS) })])
   const months: Record<string, PayEntry[]> = {}
-  const monthEntries = (m: string) => months[m] ??= queryPayroll([
-    rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: `${m}-01` }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: `${m}-31` })])
+  const monthEntries = (m: string) => months[m] || (months[m] = queryPayroll([ // no ??=: Apps Script refuses to save it
+    rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: `${m}-01` }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: `${m}-31` })]))
   const emailOf = (pid: string) => cfg.people.find(p => p.id === pid)?.email?.trim()
   const sent: Record<string, number> = JSON.parse(props.getProperty('congSent') || '{}')
   const paidSent: Record<string, number> = JSON.parse(props.getProperty('congPaidSent') || '{}')
