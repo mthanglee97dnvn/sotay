@@ -235,6 +235,8 @@ with sync_playwright() as p:
     def cal_sync():
         expect(a.get_by_text('Đã đồng bộ')).to_be_visible(timeout=8000)
         expect(a.get_by_text('Bảo Duyên & Xuân Bách')).to_have_count(1)
+        synced = a.evaluate("() => [...window.__store.entries()].filter(([k, v]) => k.includes('/weddings/') && v.source).map(([k, v]) => v.serverAt)")
+        assert synced and all(isinstance(x, (int, float)) for x in synced), synced   # the mail script notices calendar changes
         expect(a.get_by_role('button', name='Cần hẹn tư vấn')).to_contain_text('1')  # the đính hôn is today: no longer counted
     check('admin: calendar bookings become profiles once', cal_sync)
     def cal_readonly():
@@ -1021,6 +1023,7 @@ with sync_playwright() as p:
         assert msgs and 'Không khôi phục được' in msgs[0] and 'Google Lịch' in msgs[0], msgs
         c = g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/hc')")
         assert c and c.get('purged') is True and not c.get('bride') and not c.get('notes'), c
+        assert isinstance(c.get('serverAt'), (int, float)), c
         assert c['source']['eventId'] == 'ev-hc', c
         assert g.evaluate("() => window.__store.get('invites/HCtokenHCtokenHCtokenHCtokenHC12')") is None, 'form link removed'
         g.locator('[data-hid="hm"]').get_by_role('button', name='Xoá hẳn').click(); g.wait_for_timeout(250)

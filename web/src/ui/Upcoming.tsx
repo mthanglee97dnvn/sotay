@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'preact/hooks'
 import { weddingsReady, saveWedding, visibleWeddings } from '../data/weddings'
 import { leadDays, canEdit, deliverSettings } from '../data/org'
-import { deadlines, leftText } from '../domain/deliver'
+import { deadlines, leftText, tracked } from '../domain/deliver'
 import { upcomingChips } from '../domain/wedding'
 import { matches } from '../domain/search'
 import { consultDue } from '../domain/consult'
@@ -195,7 +195,7 @@ function DeliverList() {
   if (!cfg.since) return null
   const rows = visibleWeddings.value
     .filter(w => w.date && w.date <= today && !w.cancelled)
-    .flatMap(w => deadlines(w, cfg, today).filter(d => !d.delivered && d.due >= cfg.since!).map(d => ({ w, d })))
+    .flatMap(w => deadlines(w, cfg, today).filter(d => tracked(d, today, cfg.since)).map(d => ({ w, d })))
     .sort((a, b) => a.d.left - b.d.left || a.w.date.localeCompare(b.w.date))
   if (!rows.length) return null
   return <><h2 class="roll">Cần bàn giao<small>{rows.length} bộ</small></h2>

@@ -58,7 +58,7 @@ export async function purgeWedding(w: Wedding) {
   if (links && !links.empty) { const b = writeBatch(db); links.docs.forEach(d => b.delete(d.ref)); await guardedWrite(b.commit()) }
   if (!w.source) return deleteWedding(w.id)
   const { purgedMarker } = await import('../domain/calsync-plan')
-  return guardedWrite(setDoc(doc(col(), w.id), purgedMarker(w)))
+  return guardedWrite(setDoc(doc(col(), w.id), { ...purgedMarker(w), serverAt: serverTimestamp() }))
 }
 
 /** The profile a task or reminder points to; one deleted for good counts as gone. */

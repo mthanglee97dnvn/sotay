@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deliverCfg, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
+import { deliverCfg, tracked, LATE_MAX, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
 import { emptyWedding } from '../src/domain/wedding'
 import type { Wedding } from '../src/domain/types'
 
@@ -10,6 +10,19 @@ describe('delivery deadlines', () => {
   it('defaults to 10 / 25 days, reminder 2 days before, and clamps', () => {
     expect(cfg).toEqual({ photoDays: 10, videoDays: 25, remindDays: 2, since: undefined })
     expect(deliverCfg({ deliverPhotoDays: 0, deliverVideoDays: 500, deliverRemindDays: 3, deliverSince: '2026-12-02' })).toEqual({ photoDays: 1, videoDays: 90, remindDays: 3, since: '2026-12-02' })
+  })
+  it('reminds at most 28 days ahead (Google Calendar refuses more)', () => {
+    expect(deliverCfg({ deliverRemindDays: 40 }).remindDays).toBe(28)
+  })
+  it('tracks a deadline from the start day, until delivered or 30 days late', () => {
+    const d = (due: string, delivered?: number) => ({ kind: 'photo' as const, due, left: 0, ...(delivered ? { delivered } : {}) })
+    expect(LATE_MAX).toBe(30)
+    expect(tracked(d('2026-12-04'), '2026-12-02', '2026-12-02')).toBe(true)
+    expect(tracked(d('2026-12-01'), '2026-12-02', '2026-12-02')).toBe(false)   // before the start day
+    expect(tracked(d('2026-11-02'), '2026-12-02', '2026-11-01')).toBe(true)    // 30 days late
+    expect(tracked(d('2026-11-01'), '2026-12-02', '2026-11-01')).toBe(false)   // 31 days late
+    expect(tracked(d('2026-12-04', 5), '2026-12-02', '2026-12-02')).toBe(false)
+    expect(tracked(d('2026-12-04'), '2026-12-02', undefined)).toBe(false)
   })
   it('gives photo and video deadlines; no video without filming', () => {
     expect(deadlines(w(), cfg, '2026-12-02')).toEqual([{ kind: 'photo', due: '2026-12-04', left: 2 }, { kind: 'video', due: '2026-12-19', left: 17 }])

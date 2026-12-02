@@ -1,7 +1,7 @@
 // Runs inside Google Apps Script (V8). Bundled into tools/apps-script/Code.gs.
 import { buildEmail } from '../../src/domain/notify'
 import { answersSig } from '../../src/domain/invite'
-import { deadlines, deliverCfg, deliverEvent, deliverMail, reminderFor } from '../../src/domain/deliver'
+import { deadlines, deliverCfg, deliverEvent, deliverMail, reminderFor, tracked, LATE_MAX } from '../../src/domain/deliver'
 import { addDays, todayVN } from '../../src/domain/vn-date'
 import type { Org, Wedding } from '../../src/domain/types'
 import { entryMail, monthOf, monthTotals, paidMail, reportMail, type PayConfig, type PayEntry, type PayRow } from '../../src/domain/payroll'
@@ -189,6 +189,8 @@ export function guiThu() {
 
 // ===== Hạn bàn giao: reminder mails each morning, and one Google Calendar event per open deadline =====
 const GIAO_MARGIN_MS = 2 * 60 * 1000
+const GIAO_RETRY_MS = 60 * 60 * 1000
+const EV = 'giaoEv:'
 const vnHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(d))
 const shortHash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
 
@@ -199,14 +201,17 @@ function queryWeddings(filters: Filter[]): Wedding[] {
 }
 
 /** Each morning (first run from 07:00): mail due reminders and bring the calendar in line.
- *  Every minute: re-check the calendar for weddings changed since the last run (no mails). */
+ *  Every minute: re-check the calendar for weddings changed since the last run, or all of them when the day
+ *  settings changed (no mails). A failed morning run is retried at most hourly, so a lasting error can't burn
+ *  the free plan's reads or resend mails every minute. */
 function kiemTraGiao(props: any) {
   const orgD = call(ORG_DOCS, 'get', undefined, true)
   if (!orgD) return
   const org = decode({ mapValue: { fields: orgD.fields } }) as Org
   const cfg = deliverCfg(org)
   const now = new Date(), today = todayVN(now), nowIso = now.toISOString()
-  const daily = props.getProperty('giaoDay') !== today && vnHour(now) >= 7
+  const retryAt = Number(props.getProperty('giaoRetry') || 0)
+  const daily = props.getProperty('giaoDay') !== today && vnHour(now) >= 7 && now.getTime() - retryAt >= GIAO_RETRY_MS
   let since = cfg.since
   if (!since) {
     if (!daily) return
@@ -214,11 +219,13 @@ function kiemTraGiao(props: any) {
     since = today
     call(`${ORG_DOCS}?updateMask.fieldPaths=deliverSince`, 'patch', { fields: { deliverSince: { stringValue: today } } })
   }
+  const cfgSig = [cfg.photoDays, cfg.videoDays, cfg.remindDays].join('/')
+  const resync = !daily && !!props.getProperty('giaoCfg') && props.getProperty('giaoCfg') !== cfgSig
   const mark = props.getProperty('giaoMark')
+  const windowFrom = addDays(today, -(Math.max(cfg.photoDays, cfg.videoDays) + LATE_MAX))
   let ws: Wedding[]
-  if (daily) {
-    const from = addDays(since, -Math.max(cfg.photoDays, cfg.videoDays))
-    ws = queryWeddings([rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: from }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: today })])
+  if (daily || resync) {
+    ws = queryWeddings([rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: windowFrom }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: today })])
   } else {
     if (!mark) { props.setProperty('giaoMark', nowIso); return }
     ws = queryWeddings([rangeFilter('serverAt', 'GREATER_THAN', { timestampValue: new Date(Date.parse(mark) - GIAO_MARGIN_MS).toISOString() })])
@@ -226,20 +233,23 @@ function kiemTraGiao(props: any) {
   }
   const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, 'get', undefined, true)
   const people = cfgDoc ? (decode({ mapValue: { fields: cfgDoc.fields } }) as PayConfig).people || [] : []
-  const owner = String(Session.getEffectiveUser().getEmail() || '')
+  const owner = String(Session.getEffectiveUser().getEmail() || '').toLowerCase()
   const emailOf = (by?: { id: string }) => { const p = by && people.find(x => x.id === by.id && !x.hidden); return p?.email?.trim().toLowerCase() || '' }
-  const sent: Record<string, string> = JSON.parse(props.getProperty('giaoSent') || '{}')
-  const events: Record<string, { id: string; sig: string }> = JSON.parse(props.getProperty('giaoEvents') || '{}')
+  // Only today's marks matter (one mail per set per day), so the list stays small.
+  const prevSent: Record<string, string> = JSON.parse(props.getProperty('giaoSent') || '{}')
+  const sent: Record<string, string> = {}
+  for (const [k, d] of Object.entries(prevSent)) if (d === today) sent[k] = d
   const saveSent = () => props.setProperty('giaoSent', JSON.stringify(sent))
-  const saveEvents = () => props.setProperty('giaoEvents', JSON.stringify(events))
+  // One property per event (a single list would pass the 9KB property limit at a busy time).
+  const evGet = (key: string): { id: string; sig: string } | null => { const v = props.getProperty(EV + key); return v ? JSON.parse(v) : null }
   const cal = CalendarApp.getDefaultCalendar()
   const seen: Record<string, boolean> = {}
   let failed = 0
 
   const syncEvent = (key: string, want: null | { title: string; description: string; date: string; guest: string }) => {
-    const cur = events[key]
+    const cur = evGet(key)
     if (!want) {
-      if (cur) { const ev = cal.getEventById(cur.id); if (ev) ev.deleteEvent(); delete events[key]; saveEvents() }
+      if (cur) { const ev = cal.getEventById(cur.id); if (ev) ev.deleteEvent(); props.deleteProperty(EV + key) }
       return
     }
     const sig = shortHash([want.title, want.date, want.guest, want.description, cfg.remindDays].join('|'))
@@ -250,9 +260,13 @@ function kiemTraGiao(props: any) {
       ev.setTitle(want.title); ev.setDescription(want.description); ev.setAllDayDate(day)
       for (const g of ev.getGuestList()) if (g.getEmail() !== want.guest) ev.removeGuest(g.getEmail())
       if (want.guest && !ev.getGuestList().some((g: any) => g.getEmail() === want.guest)) ev.addGuest(want.guest)
-    } else ev = cal.createAllDayEvent(want.title, day, { description: want.description, guests: want.guest, sendInvites: true })
+    } else {
+      ev = cal.createAllDayEvent(want.title, day, { description: want.description, guests: want.guest, sendInvites: true })
+      // Remember it at once (unfinished sig): if anything below fails, the next run updates this event instead of making another.
+      props.setProperty(EV + key, JSON.stringify({ id: ev.getId(), sig: '' }))
+    }
     ev.removeAllReminders(); ev.addPopupReminder(cfg.remindDays * 24 * 60)
-    events[key] = { id: ev.getId(), sig }; saveEvents()
+    props.setProperty(EV + key, JSON.stringify({ id: ev.getId(), sig }))
   }
 
   for (const w of ws) {
@@ -262,7 +276,7 @@ function kiemTraGiao(props: any) {
       const key = `${w.id}:${kind}`
       seen[key] = true
       const d = list.find(x => x.kind === kind)
-      const open = !!d && !d.delivered && d.due >= since!
+      const open = !!d && tracked(d, today, since)
       const by = kind === 'photo' ? w.photoBy : w.videoBy, ed = emailOf(by)
       try {
         if (daily && open) {
@@ -274,18 +288,21 @@ function kiemTraGiao(props: any) {
           }
         }
         const ev = deliverEvent(w, kind, d ? d.due : '')
-        syncEvent(key, open && w.date <= today ? { ...ev, guest: ed && ed !== owner.toLowerCase() ? ed : '' } : null)
+        syncEvent(key, open && w.date <= today ? { ...ev, guest: ed && ed !== owner ? ed : '' } : null)
       } catch (e) { failed++; Logger.log('Lỗi hạn bàn giao ' + key + ': ' + e) }
     }
   }
-  if (daily) {
-    // Events whose wedding left the window (moved, deleted): not wanted any more.
-    for (const key of Object.keys(events)) if (!seen[key]) try { syncEvent(key, null) } catch (e) { failed++; Logger.log('Lỗi xoá lịch ' + key + ': ' + e) }
-    const keepFrom = addDays(today, -60)
-    for (const [k, d] of Object.entries(sent)) if (d < keepFrom) delete sent[k]
-    saveSent()
+  if (daily || resync) {
+    // Events whose wedding left the window (moved, deleted, too late): not wanted any more.
+    for (const p of Object.keys(props.getProperties())) if (p.startsWith(EV) && !seen[p.slice(EV.length)])
+      try { syncEvent(p.slice(EV.length), null) } catch (e) { failed++; Logger.log('Lỗi xoá lịch ' + p + ': ' + e) }
   }
-  if (failed) throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`)
-  if (daily) props.setProperty('giaoDay', today)
+  if (daily) saveSent()
+  if (failed) {
+    if (daily) props.setProperty('giaoRetry', String(now.getTime()))
+    throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`)
+  }
+  if (daily) { props.setProperty('giaoDay', today); props.setProperty('giaoRetry', '0') }
+  props.setProperty('giaoCfg', cfgSig)
   props.setProperty('giaoMark', nowIso)
 }

@@ -49,7 +49,7 @@ export function More({ importer }: { importer?: ComponentChildren }) {
       <div class="card stack">
         {([['deliverPhotoDays', 'Giao ảnh sau ngày lễ', deliverSettings.value.photoDays], ['deliverVideoDays', 'Giao video sau ngày lễ', deliverSettings.value.videoDays], ['deliverRemindDays', 'Nhắc trước hạn', deliverSettings.value.remindDays]] as const).map(([k, l, v]) =>
           <label class="row"><span class="grow">{l}</span>
-            <input class="numinput" type="number" min={1} max={90} value={v} aria-label={l}
+            <input class="numinput" type="number" min={1} max={k === 'deliverRemindDays' ? 28 : 90} value={v} aria-label={l}
               onChange={e => { const n = Number((e.target as HTMLInputElement).value); if (n > 0) setDeliverDays(k, n) }} /> ngày</label>)}
         <p class="small muted m0">Mỗi sáng Sổ Tay gửi mail nhắc cho anh và người được chia, và ghi hạn vào Google Lịch.</p>
       </div>

@@ -12,7 +12,8 @@ const clamp = (n: number | undefined, d: number) => Math.max(1, Math.min(90, Mat
 
 /** Contract defaults: photos 10 days after the ceremony, video 25 (the later end of 20–25), remind 2 days before. */
 export const deliverCfg = (o: Partial<Org> = {}): DeliverCfg => ({
-  photoDays: clamp(o.deliverPhotoDays, 10), videoDays: clamp(o.deliverVideoDays, 25), remindDays: clamp(o.deliverRemindDays, 2), since: o.deliverSince,
+  // Google Calendar refuses a reminder further than 4 weeks ahead.
+  photoDays: clamp(o.deliverPhotoDays, 10), videoDays: clamp(o.deliverVideoDays, 25), remindDays: Math.min(28, clamp(o.deliverRemindDays, 2)), since: o.deliverSince,
 })
 
 const dayGap = (from: string, to: string) => daysUntil(to, new Date(vnTime(from, '12:00')))
@@ -25,6 +26,12 @@ export function deadlines(w: Wedding, cfg: DeliverCfg, today: string): Deadline[
   }
   return w.hasVideo ? [one('photo', cfg.photoDays), one('video', cfg.videoDays)] : [one('photo', cfg.photoDays)]
 }
+
+/** A set more than this many days late is dropped from reminders, the calendar and the list (forgotten to mark, or delivered long ago). */
+export const LATE_MAX = 30
+/** Whether a deadline is still followed: not delivered, from the start day on, at most LATE_MAX days late. */
+export const tracked = (d: Pick<Deadline, 'due' | 'delivered'>, today: string, since: string | undefined) =>
+  !!since && !d.delivered && d.due >= since && d.due >= addDays(today, -LATE_MAX)
 
 export function reminderFor(due: string, today: string, remindDays: number): 'before' | 'today' | 'late' | null {
   const left = dayGap(today, due)

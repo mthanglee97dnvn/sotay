@@ -1,5 +1,5 @@
 import { signal, effect } from '@preact/signals'
-import { doc, collection, writeBatch, getDocs, query, where } from 'firebase/firestore'
+import { doc, collection, writeBatch, getDocs, query, where, serverTimestamp } from 'firebase/firestore'
 import { db } from '../db'
 import { ORG } from '../firebase'
 import { role, orgDoc, myEmail, guardedWrite } from './org'
@@ -60,7 +60,7 @@ export async function syncCalendars(interactive = false): Promise<void> {
     // Merged data is written first; only then are the duplicate profiles it replaces deleted.
     for (let i = 0; i < plan.writes.length; i += 400) {
       const b = writeBatch(db)
-      for (const w of plan.writes.slice(i, i + 400)) b.set(doc(col, w.id), w.patch, { merge: true })
+      for (const w of plan.writes.slice(i, i + 400)) b.set(doc(col, w.id), { ...w.patch, serverAt: serverTimestamp() }, { merge: true }) // serverAt: the mail script re-checks changed profiles
       if (!(await guardedWrite(b.commit()))) throw new Error('Chưa lưu được')
     }
     // Client-form links and tasks of a duplicate now point to the profile that replaces it.
