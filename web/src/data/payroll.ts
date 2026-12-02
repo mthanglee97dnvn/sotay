@@ -22,7 +22,7 @@ effect(() => {
     // First time ever (doc missing on the server): start with the owner's editing price list.
     if (!s.exists() && !s.metadata.fromCache) { void savePayConfig({ people: [], items: SEED_ITEMS }); return }
     const d = s.data() as Partial<PayConfig> | undefined
-    payConfig.value = { people: d?.people ?? [], items: d?.items ?? [], paid: d?.paid ?? {} }
+    payConfig.value = { people: d?.people ?? [], items: d?.items ?? [], paid: d?.paid ?? {}, report: d?.report ?? {} }
     payReady.value = true
   }))
 })
@@ -36,6 +36,6 @@ export function savePayEntry(e: Omit<PayEntry, 'id' | 'createdAt' | 'updatedAt'>
 }
 export const deletePayEntry = (id: string) => guardedWrite(deleteDoc(doc(col(), id)))
 export const savePayConfig = (cfg: PayConfig) => guardedWrite(setDoc(cfgDoc(), cfg))
-/** Replace one field only (people, items or paid), so a stale copy of the others can never overwrite them.
+/** Replace one field only (people, items, paid or report), so a stale copy of the others can never overwrite them.
  *  mergeFields replaces the field whole: a plain merge would never drop a key from the nested `paid` map. */
 export const savePayList = <K extends keyof PayConfig>(k: K, v: PayConfig[K]) => guardedWrite(setDoc(cfgDoc(), { [k]: v }, { mergeFields: [k] }))

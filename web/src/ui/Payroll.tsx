@@ -3,7 +3,7 @@ import { signal } from '@preact/signals'
 import { payEntries, payConfig, payReady, savePayEntry, deletePayEntry, savePayList } from '../data/payroll'
 import { visibleWeddings } from '../data/weddings'
 import { coupleName } from '../domain/types'
-import { money, monthOf, monthTotals, paidState, shiftMonth, statement, type PayEntry } from '../domain/payroll'
+import { money, monthOf, monthTotals, paidState, shiftMonth, statement, type PayEntry, type PayRow } from '../domain/payroll'
 import { copyText } from './sheets'
 import { toast } from './toast'
 import { Sheet, go } from './Shell'
@@ -12,6 +12,9 @@ import { moreSub } from './moreSub'
 const pad = (n: number) => String(n).padStart(2, '0')
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const ddmm = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** dd/mm hh:mm of a time on this phone. */
+const stamp = (t: number) => { const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}` }
 const month = signal(monthOf(today()))
 const editing = signal<PayEntry | 'new' | null>(null)
 const open = signal<string[]>([])
@@ -27,6 +30,13 @@ export function Payroll() {
     if (on) mo[personId] = Date.now(); else delete mo[personId]
     paid[m] = mo
     void savePayList('paid', paid)
+  }
+  const sendReport = (r: PayRow, email: string) => {
+    if (!confirm(`Gửi báo cáo tháng ${mo}/${y} cho ${r.name} (${email}): ${r.count} bộ – ${money(r.total)}?`)) return
+    const report = { ...(payConfig.value.report ?? {}) }
+    report[m] = { ...(report[m] ?? {}), [r.personId]: Date.now() }
+    void savePayList('report', report)
+    toast(`Đã gửi, ${r.name} sẽ nhận mail trong 1–2 phút`)
   }
   const toggle = (id: string) => (open.value = open.value.includes(id) ? open.value.filter(x => x !== id) : [...open.value, id])
   return <main class="page payroll">
@@ -44,10 +54,13 @@ export function Payroll() {
         const isOpen = open.value.includes(r.personId)
         const ps = paidState(r, m, payConfig.value)
         const paidAt = ps.paid ? new Date(ps.at) : null
+        const email = payConfig.value.people.find(p => p.id === r.personId)?.email
+        const reportAt = payConfig.value.report?.[m]?.[r.personId]
         return <section class="pay-person" key={r.personId}>
           <button class="item" aria-expanded={isOpen} onClick={() => toggle(r.personId)}>
             <span class="grow"><span class="title">{r.name}</span><span class="sub"> · {r.count} bộ</span>
-              {ps.paid && <span class="pay-paid"> Đã trả {String(paidAt!.getDate()).padStart(2, '0')}/{String(paidAt!.getMonth() + 1).padStart(2, '0')}{ps.after ? ` · ${ps.after} bộ ghi sau khi trả` : ''}</span>}</span>
+              {ps.paid && <span class="pay-paid"> Đã trả {String(paidAt!.getDate()).padStart(2, '0')}/{String(paidAt!.getMonth() + 1).padStart(2, '0')}{ps.after ? ` · ${ps.after} bộ ghi sau khi trả` : ''}</span>}
+              {reportAt && <span class="pay-paid">Gửi báo cáo {stamp(reportAt)}</span>}</span>
             <strong class="pay-money">{money(r.total)}</strong>
           </button>
           {isOpen && <div class="pay-entries">
@@ -61,6 +74,7 @@ export function Payroll() {
             </div>)}
             <div class="pay-acts">
               <button class="btn sm" onClick={async () => (await copyText(statement(r, m))) ? toast(`Đã copy bảng của ${r.name}`) : toast('Không copy được bảng', true)}>Copy bảng</button>
+              {email && <button class="btn sm ghost" aria-label={`Gửi báo cáo cho ${r.name}`} onClick={() => sendReport(r, email)}>Gửi báo cáo</button>}
               {ps.paid
                 ? <button class="btn sm ghost" aria-label={`Bỏ đánh dấu đã trả ${r.name}`} onClick={() => markPaid(r.personId, false)}>Bỏ đánh dấu đã trả</button>
                 : <button class="btn sm ghost" aria-label={`Đánh dấu đã trả ${r.name}`} onClick={() => {
@@ -69,6 +83,7 @@ export function Payroll() {
                     if (confirm(`Đánh dấu đã trả tháng ${mo}/${y} cho ${r.name}: ${r.count} bộ – ${money(r.total)}?` + (email ? `\n${r.name} sẽ nhận mail báo đã thanh toán tại ${email}.` : ''))) markPaid(r.personId, true)
                   }}>Đã trả tiền</button>}
             </div>
+            {!email && <p class="muted small">Chưa có email – thêm trong Thêm → Chấm công</p>}
           </div>}
         </section>
       })}
