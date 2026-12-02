@@ -25,7 +25,7 @@ App mặc cùng "bộ đồ" với website studio mthangleestudio.com: giấy ng
 | `--late` (`--warn`) | #a3341f | #f0a08c | **Chỉ cho việc quá hạn và lỗi**: chữ, giờ ở dải việc gấp |
 | `--scrim` | mực 60% | | Lớp mờ sau bảng trượt |
 
-Quy tắc: ngoài đỏ đất cho trễ hạn, app không có màu nào khác. Trạng thái khác dùng chữ, gạch chân, chấm, độ mờ: "Còn n ngày" ≤ 7 ngày thì gạch chân đậm; đã xong viết chữ thường. Không gõ mã màu thẳng trong CSS hay HTML, chỉ dùng biến. Chữ đạt 4.5:1 ở cả hai giao diện (smoke kiểm tra).
+Quy tắc: ngoài đỏ đất cho trễ hạn, app không có màu nào khác. Trạng thái khác dùng chữ, chấm, độ đậm, độ mờ: "Còn n ngày" ≤ 7 ngày (và hạn giao sắp tới) thì chữ đậm có chấm ● phía trước, không gạch chân (gạch chân trông như link); đã xong viết chữ thường. Không gõ mã màu thẳng trong CSS hay HTML, chỉ dùng biến. Chữ đạt 4.5:1 ở cả hai giao diện (smoke kiểm tra).
 
 ## Chữ
 - **Archivo** rộng (`--wide`, đậm 800, in hoa, `font-stretch` 112–118%): tiêu đề trang, tên cặp đôi, số ngày, tiêu đề nhóm và tháng.
