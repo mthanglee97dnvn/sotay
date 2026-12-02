@@ -54,16 +54,16 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
       {fromCal && <p class="muted small m0">Lịch trình lấy từ {d.source!.cal === 'primary' ? 'Google Lịch' : 'Framevis'}. Sửa trên Framevis / Google Lịch, Sổ Tay sẽ tự cập nhật.</p>}
       <div class="card grid2">
         {fieldsFor(d.kind).map(f => f.sec ? <div class="sec">{f.sec}</div>
-          : f.k === 'kind' ? <label class="field"><span>Loại lễ</span>
-              <select disabled={locked('kind')} value={d.kind} onChange={e => set({ kind: (e.target as HTMLSelectElement).value as Kind })}>{KINDS.map(k => <option>{k}</option>)}</select></label>
-          : <label class={'field' + (f.full ? ' full' : '')}><span>{f.l}{f.req ? ' *' : ''}</span>
-              <input {...inputProps(f.type)} disabled={f.derived || locked(f.k!)} value={f.derived ? makeupDoneBy(d.times[f.from!], f.minus) : get(f.k!)} placeholder={f.type === 'time' && !f.derived ? 'vd: 07:30' : f.ph}
+          : f.k === 'kind' ? <label class="field"><span id="f-kind">Loại lễ</span>
+              <select aria-labelledby="f-kind" disabled={locked('kind')} value={d.kind} onChange={e => set({ kind: (e.target as HTMLSelectElement).value as Kind })}>{KINDS.map(k => <option>{k}</option>)}</select></label>
+          : <label class={'field' + (f.full ? ' full' : '')}><span id={'f-' + f.k}>{f.l}{f.req ? ' *' : ''}</span>
+              <input {...inputProps(f.type)} aria-labelledby={'f-' + f.k} aria-describedby={(f.type === 'date' && get(f.k!)) || f.hint ? 'f-' + f.k + '-hint' : undefined} disabled={f.derived || locked(f.k!)} value={f.derived ? makeupDoneBy(d.times[f.from!], f.minus) : get(f.k!)} placeholder={f.type === 'time' && !f.derived ? 'vd: 07:30' : f.ph}
                 onBlur={f.type === 'time' && !f.derived ? (e => { const v = normClock((e.target as HTMLInputElement).value); if (v && v !== get(f.k!)) put(f.k!, v) }) : undefined}
                 onInput={e => put(f.k!, (e.target as HTMLInputElement).value)} />
-              {f.type === 'date' && get(f.k!) ? <span class="hint">{dateLong(get(f.k!))}</span> : f.hint && <span class="hint">{f.hint}</span>}</label>)}
+              {f.type === 'date' && get(f.k!) ? <span class="hint" id={'f-' + f.k + '-hint'}>{dateLong(get(f.k!))}</span> : f.hint && <span class="hint" id={'f-' + f.k + '-hint'}>{f.hint}</span>}</label>)}
         <div class="sec">Liên hệ & dịch vụ</div>
-        <label class="field"><span>Khách nhắn qua</span>
-          <select disabled={!edit} value={d.channel.kind} onChange={e => set({ channel: { ...d.channel, kind: (e.target as HTMLSelectElement).value as Wedding['channel']['kind'] } })}>
+        <label class="field"><span id="f-channel">Khách nhắn qua</span>
+          <select aria-labelledby="f-channel" disabled={!edit} value={d.channel.kind} onChange={e => set({ channel: { ...d.channel, kind: (e.target as HTMLSelectElement).value as Wedding['channel']['kind'] } })}>
             {CHANNELS.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>
         <label class="field"><span>Link chat với khách</span>
           <input type="url" disabled={!edit} placeholder="Link hội thoại Messenger / Zalo" value={d.channel.url} onInput={e => set({ channel: { ...d.channel, url: (e.target as HTMLInputElement).value } })} /></label>
@@ -118,8 +118,8 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
       return <div class="dl" key={dl.kind}>
         <div><b>Hạn giao {k}: {dl.due.slice(8, 10)}/{dl.due.slice(5, 7)}</b> <span class="sub">· </span><span class={'sub' + state}>{leftText(dl)}</span></div>
         {isAdmin()
-          ? <label class="field"><span>{whoLabel(dl.kind as DKind)}</span>
-              <select value={by?.id || ''} onChange={e => assign((e.target as HTMLSelectElement).value)}>
+          ? <label class="field"><span id={'f-by-' + dl.kind}>{whoLabel(dl.kind as DKind)}</span>
+              <select aria-labelledby={'f-by-' + dl.kind} value={by?.id || ''} onChange={e => assign((e.target as HTMLSelectElement).value)}>
                 <option value="">Chưa chia</option>
                 {people.map(p => <option value={p.id}>{p.name}</option>)}
                 {by && !people.some(p => p.id === by.id) && <option value={by.id}>{by.name}</option>}

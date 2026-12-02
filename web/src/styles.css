@@ -127,7 +127,7 @@ input:disabled, select:disabled, textarea:disabled { background: var(--chip); bo
 textarea { min-height: 80px; resize: vertical; }
 .search { margin-bottom: var(--sp-3); }
 .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
 .grid2 { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
 .grid2 .full { grid-column: 1 / -1; }
 @media (max-width: 420px) { .grid2 { grid-template-columns: 1fr; } }
@@ -148,6 +148,8 @@ input::-webkit-date-and-time-value { text-align: left; }
 @media (min-width: 800px) { .sheet { inset: 5dvh auto auto 50%; transform: translateX(-50%); width: 680px; border-radius: var(--r-sheet); max-height: 90dvh; animation: fade var(--t-fast) var(--ease); } }
 .sheethead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 14px 0 10px; background: var(--bg); }
 .sheethead { border-bottom: 1px solid var(--line); margin-bottom: var(--sp-3); }
+/* sheet section heading sits with what follows it, not what precedes it */
+.sheet .stack > h2 { margin: var(--sp-6) 0 0; }
 .sheethead h2 { flex: 1; margin: 0; font: 800 var(--fs-lg)/1.15 var(--wide); font-stretch: 112%; text-transform: uppercase; overflow-wrap: anywhere; }
 .sheethead .btn { min-height: 44px; }
 .badge.info { background: var(--accent); color: var(--on-accent); }
