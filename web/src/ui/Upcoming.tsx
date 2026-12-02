@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'preact/hooks'
 import { signal } from '@preact/signals'
-import { weddingsReady, saveWedding, visibleWeddings } from '../data/weddings'
+import { weddingsReady, saveWedding, visibleWeddings, setDelivered } from '../data/weddings'
 import { leadDays, canEdit, deliverSettings } from '../data/org'
 import { deadlines, leftText, tracked } from '../domain/deliver'
 import { upcomingChips } from '../domain/wedding'
@@ -218,7 +218,24 @@ function DeliverGroups() {
     [`Sắp tới hạn (≤ ${r} ngày)`, rows.filter(x => x.d.left > 0 && x.d.left <= r)], ['Còn thời gian', rows.filter(x => x.d.left > r)]]
   return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
     <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} bộ</small></h2>
-    <div class="list wrows">{g.map(({ w, d }) => <WeddingRow key={w.id + d.kind} w={w} right={dPill(d)} />)}</div></>)}</>
+    <div class="list wrows">{g.map(({ w, d }) => <DeliverRow key={w.id + d.kind} w={w} d={d} />)}</div></>)}</>
+}
+
+/** One set to deliver: opens the profile; the tick marks it delivered (mails and calendar stop), with an undo. */
+function DeliverRow({ w, d }: { w: Wedding; d: { kind: 'photo' | 'video'; left: number } }) {
+  const open = () => (openWedding.value = { id: w.id })
+  if (!canEdit()) return <WeddingRow w={w} right={dPill(d)} />
+  const k = d.kind === 'photo' ? 'ảnh' : 'video'
+  return <div class={'item wrow has-consult' + (w.cancelled ? ' off' : '')}>
+    <button class="wopen" onClick={open}><RowBody w={w} /></button>
+    <span class="wside">
+      <button class="consult" aria-label={`Đánh dấu đã giao ${k} cho ${coupleName(w)}`} onClick={() => {
+        setDelivered(w.id, d.kind, true)
+        toast(`Đã giao ${k} – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDelivered(w.id, d.kind, false) })
+      }}><ICheck size={14} />Đã giao</button>
+      {dPill(d)}
+    </span>
+  </div>
 }
 
 /** Cần hẹn tư vấn by month; each month folds open/closed (this month open). */
