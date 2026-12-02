@@ -1,5 +1,5 @@
 import { computed, signal } from '@preact/signals'
-import { collection, doc, onSnapshot, setDoc, deleteDoc, serverTimestamp, updateDoc, getDocs, query, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, onSnapshot, setDoc, deleteDoc, serverTimestamp, updateDoc, getDocs, query, where, writeBatch, deleteField } from 'firebase/firestore'
 import { db } from '../db'
 import { ORG } from '../firebase'
 import { guardedWrite, me, myEmail } from './org'
@@ -63,3 +63,10 @@ export async function purgeWedding(w: Wedding) {
 
 /** The profile a task or reminder points to; one deleted for good counts as gone. */
 export const weddingById = (id: string | null | undefined) => id ? weddings.value.find(w => w.id === id && !w.purged) : undefined
+
+/** Hạn bàn giao: mark a set delivered (or undo). Saved at once; merge keeps the link and history. */
+export const setDelivered = (id: string, kind: 'photo' | 'video', on: boolean) =>
+  guardedWrite(setDoc(doc(col(), id), { [kind]: { deliveredAt: on ? Date.now() : deleteField() }, updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))
+/** Who edits this set (a Chấm công person), or nobody. */
+export const setAssignee = (id: string, kind: 'photo' | 'video', p: { id: string; name: string } | null) =>
+  guardedWrite(setDoc(doc(col(), id), { [kind === 'photo' ? 'photoBy' : 'videoBy']: p ?? deleteField(), updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))

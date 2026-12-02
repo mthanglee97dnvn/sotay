@@ -392,3 +392,8 @@ span.consult, .wrow span.consult { cursor: inherit; min-height: 0; min-width: 0;
 .pay-person-set > input.grow { flex: 1 1 0; }
 .pay-person-set .pay-email { flex: 1 1 100%; min-height: 44px; }
 .pay-email[aria-invalid=true] { border-color: var(--late); }
+/* Hạn bàn giao */
+.wrow .pill.due, .deliver .due { color: var(--accent-ink); text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.wrow .pill.late, .deliver .late { color: var(--late); }
+.deliver .dl { display: grid; gap: 8px; }
+.deliver .dl + .dl { border-top: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); padding-top: 12px; }

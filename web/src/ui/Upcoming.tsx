@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'preact/hooks'
 import { weddingsReady, saveWedding, visibleWeddings } from '../data/weddings'
-import { leadDays, canEdit } from '../data/org'
+import { leadDays, canEdit, deliverSettings } from '../data/org'
+import { deadlines, leftText } from '../domain/deliver'
 import { upcomingChips } from '../domain/wedding'
 import { matches } from '../domain/search'
 import { consultDue } from '../domain/consult'
@@ -176,6 +177,7 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
     {f === 'all' && !q && <TodayStrip tasks={tasks} />}
     <input class="search" type="search" placeholder="Tìm tên, số điện thoại, ngày 20/12" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} aria-label="Tìm" />
     {!weddingsReady.value ? <p class="empty">Đang tải…</p> : <>
+      {f === 'all' && !q && <DeliverList />}
       {future.length ? rolls(future).map(([m, ws]) => <><h2 class="roll">{m}<small>{ws.length} đám</small></h2><div class="list wrows">{ws.map(w => <SwipeRow key={w.id} w={w}><WeddingRow w={w} consult /></SwipeRow>)}</div></>)
         : f === 'all' && !q ? <p class="empty"><b>Chưa có lễ nào sắp tới</b>Bấm nút + để thêm lễ hoặc gửi phiếu cho khách điền.</p>
         : <p class="empty">Không có lễ nào khớp. Thử gõ tên khác, hoặc bấm lại bộ lọc để tắt.</p>}
@@ -184,4 +186,19 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
         : <p><button class="btn ghost" onClick={() => setShowPast(true)}>Xem {past.length} lễ đã qua</button></p>)}
     </>}
   </main>
+}
+
+/** Ceremonies already held whose photos/video are not delivered yet, most urgent first. */
+function DeliverList() {
+  const cfg = deliverSettings.value, today = todayVN()
+  // Same rule as the mail script: nothing before the day it started (old sets have no delivered mark).
+  if (!cfg.since) return null
+  const rows = visibleWeddings.value
+    .filter(w => w.date && w.date <= today && !w.cancelled)
+    .flatMap(w => deadlines(w, cfg, today).filter(d => !d.delivered && d.due >= cfg.since!).map(d => ({ w, d })))
+    .sort((a, b) => a.d.left - b.d.left || a.w.date.localeCompare(b.w.date))
+  if (!rows.length) return null
+  return <><h2 class="roll">Cần bàn giao<small>{rows.length} bộ</small></h2>
+    <div class="list wrows">{rows.map(({ w, d }) => <WeddingRow key={w.id + d.kind} w={w}
+      right={<span class={'pill' + (d.left < 0 ? ' late' : d.left <= cfg.remindDays ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>} />)}</div></>
 }

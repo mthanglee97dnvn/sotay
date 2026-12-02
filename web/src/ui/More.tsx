@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { moreSub, type MoreSub } from './moreSub'
 import { PayrollSettings } from './PayrollSettings'
-import { isAdmin, canEdit, me, signOut, leadDays, setLeadDays, orgDoc, setFramevisCal } from '../data/org'
+import { isAdmin, canEdit, me, signOut, leadDays, setLeadDays, orgDoc, setFramevisCal, deliverSettings, setDeliverDays } from '../data/org'
 import { DEFAULT_FRAMEVIS_CAL } from '../data/calsync'
 import { visibleWeddings } from '../data/weddings'
 import { tasks } from '../data/tasks'
@@ -43,6 +43,16 @@ export function More({ importer }: { importer?: ComponentChildren }) {
       <label class="card row"><span class="grow">Nhắc hẹn tư vấn trước ngày lễ</span>
         <input class="numinput" type="number" min={1} max={180} value={leadDays.value}
           onChange={e => setLeadDays(Number((e.target as HTMLInputElement).value) || 45)} aria-label="Số ngày" /> ngày</label>
+    </>}
+    {isAdmin() && <>
+      <h2>Hạn bàn giao</h2>
+      <div class="card stack">
+        {([['deliverPhotoDays', 'Giao ảnh sau ngày lễ', deliverSettings.value.photoDays], ['deliverVideoDays', 'Giao video sau ngày lễ', deliverSettings.value.videoDays], ['deliverRemindDays', 'Nhắc trước hạn', deliverSettings.value.remindDays]] as const).map(([k, l, v]) =>
+          <label class="row"><span class="grow">{l}</span>
+            <input class="numinput" type="number" min={1} max={90} value={v} aria-label={l}
+              onChange={e => { const n = Number((e.target as HTMLInputElement).value); if (n > 0) setDeliverDays(k, n) }} /> ngày</label>)}
+        <p class="small muted m0">Mỗi sáng Sổ Tay gửi mail nhắc cho anh và người được chia, và ghi hạn vào Google Lịch.</p>
+      </div>
     </>}
     {isAdmin() && <>
       <h2>Đồng bộ lịch Google</h2>
