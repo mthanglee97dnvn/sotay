@@ -116,7 +116,7 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
       const mark = (on: boolean) => { setDelivered(w.id, dl.kind, on); const p = { ...w[dl.kind] }; if (on) p.deliveredAt = Date.now(); else delete p.deliveredAt; onChange({ [dl.kind]: p }) }
       const assign = (pid: string) => { const p = people.find(x => x.id === pid); const v = p ? { id: p.id, name: p.name } : null; setAssignee(w.id, dl.kind, v); onChange({ [byKey]: v ?? undefined }) }
       return <div class="dl" key={dl.kind}>
-        <div><b>Hạn giao {k}: {dl.due.slice(8, 10)}/{dl.due.slice(5, 7)}</b> <span class={'sub' + state}>· {leftText(dl)}</span></div>
+        <div><b>Hạn giao {k}: {dl.due.slice(8, 10)}/{dl.due.slice(5, 7)}</b> <span class="sub">· </span><span class={'sub' + state}>{leftText(dl)}</span></div>
         {isAdmin()
           ? <label class="field"><span>{whoLabel(dl.kind as DKind)}</span>
               <select value={by?.id || ''} onChange={e => assign((e.target as HTMLSelectElement).value)}>
@@ -126,8 +126,8 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
               </select></label>
           : <div class="small">{whoLabel(dl.kind as DKind)}: {by?.name || 'chưa chia'}</div>}
         {canEdit() && (dl.delivered
-          ? <button class="btn ghost sm" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
-          : <button class="btn sm" onClick={() => mark(true)}><ICheck size={16} />Đã giao {k}</button>)}
+          ? <button class="btn ghost sm fit" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
+          : <button class="btn sm fit" onClick={() => mark(true)}><ICheck size={16} />Đã giao {k}</button>)}
       </div>
     })}
   </div>

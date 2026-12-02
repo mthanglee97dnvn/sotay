@@ -404,9 +404,9 @@ with sync_playwright() as p:
             assert re.match(r'^Tháng \d{1,2}/\d{4}', t.strip()) or t.strip().startswith('Chưa có ngày'), t
         soon = q.locator('.item.wrow.soon .pill').first
         expect(soon).to_be_visible()
-        assert soon.evaluate("e => { const c = getComputedStyle(e); return c.textDecorationLine.includes('underline') || parseFloat(c.borderBottomWidth) > 0 }"), 'soon countdown not underlined'
+        assert soon.evaluate("e => getComputedStyle(e, '::before').content.includes('●') && getComputedStyle(e).textDecorationLine === 'none'"), 'soon countdown not marked with a dot'
         assert soon.evaluate("e => getComputedStyle(e).color") == q.evaluate("getComputedStyle(document.body).color"), 'soon countdown uses a hue'
-    check('look: Sắp tới hero, month rolls, ≤7-day underline', upcoming_layout)
+    check('look: Sắp tới hero, month rolls, ≤7-day dot', upcoming_layout)
     def no_overflow_320():
         q = themed('vo@test.vn', 'light'); q.set_viewport_size({'width': 320, 'height': 700})
         expect(q.get_by_text('Nguyễn Thị Thanh Hương', exact=False).first).to_be_visible()
@@ -790,9 +790,8 @@ with sync_playwright() as p:
         expect(row).to_contain_text('Video · còn 17 ngày')
         expect(lst.locator('.wrow', has_text='Hảo')).to_contain_text('Ảnh · trễ 2 ngày')
         done = g.get_by_role('button', name='Đánh dấu đã giao cho Thanh Huyền & Văn Thương')
-        expect(done).to_have_attribute('aria-disabled', 'true')   # photo and video not ticked yet
-        done.click(force=True)   # a tap still explains what is missing
-        expect(g.get_by_text('Tick Đã giao ảnh và video trong hồ sơ trước')).to_be_visible()
+        expect(done).to_have_count(0)                              # photo and video not ticked yet: a status, not a faint button
+        expect(row).to_contain_text('Chờ giao ảnh, video')
         row.locator('.wopen').click()
         sel = g.get_by_label('Người chỉnh ảnh')
         expect(sel.locator('option')).to_have_count(2)   # Chưa chia + the visible person
@@ -805,27 +804,29 @@ with sync_playwright() as p:
         assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") is None
         g.get_by_role('button', name='Đóng').click()
         expect(row).to_contain_text('Ảnh · đã giao')
-        expect(done).to_have_attribute('aria-disabled', 'true')   # video still open
+        expect(row).to_contain_text('Chờ giao video')
+        expect(done).to_have_count(0)
         row.locator('.wopen').click()
         g.get_by_role('button', name='Đã giao video', exact=True).click(); g.wait_for_timeout(250)
         g.get_by_role('button', name='Đóng').click()
-        expect(done).to_have_attribute('aria-disabled', 'false')
+        expect(done).to_be_visible()
         done.click(); g.wait_for_timeout(250)
         assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').deliverDone"), (int, float))
         expect(row).to_have_count(0)                       # confirmed: leaves the list
         g.get_by_role('button', name='Hoàn tác').click(); g.wait_for_timeout(250)
         assert 'deliverDone' not in g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv')")
         expect(row).to_have_count(1)
-        card.click()   # tap again: back to the calendar
+        g.get_by_role('button', name='Về lịch cưới').click()
         expect(g.locator('h2', has_text='Trễ hạn')).to_have_count(0)
+        expect(g.locator('h2.roll', has_text='Tháng')).not_to_have_count(0)
         g.close()
         g = open_as('xem@test.vn')   # view-only: no button
         g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
-        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_have_count(0)
+        expect(g.get_by_role('button', name=re.compile('Đánh dấu đã giao'))).to_have_count(0)
         g.close()
         g = open_as('vo@test.vn')
         g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
-        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_be_visible()
+        expect(g.locator('.wrow', has_text='Hảo')).to_contain_text('Chờ giao ảnh')
         g.locator('.wrow', has_text='Hảo').first.locator('.wopen').click()
         expect(g.get_by_label('Người chỉnh ảnh')).to_have_count(0)
         expect(g.locator('.deliver')).to_contain_text('Người chỉnh ảnh: chưa chia')
@@ -847,6 +848,7 @@ with sync_playwright() as p:
         expect(g.locator('.wrow', has_text='Khách 3')).to_have_count(0)
         heads.nth(1).click()
         expect(g.locator('.wrow', has_text='Khách 3')).to_be_visible()
+        assert g.evaluate("() => { const r = document.querySelector('.month .wrow').getBoundingClientRect(), h = document.querySelector('h1').getBoundingClientRect(); return Math.abs(r.left - h.left) <= 1 }"), 'month rows are inset'
         heads.first.click()
         expect(g.locator('.wrow', has_text='Khách 0')).to_have_count(0)
         g.close()

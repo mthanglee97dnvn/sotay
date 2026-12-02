@@ -9,7 +9,7 @@ import { consultDue } from '../domain/consult'
 import { daysUntil, dm, dateLong, todayVN, vnTime, weekday } from '../domain/vn-date'
 import { coupleName, type Wedding, type Task } from '../domain/types'
 import { kindClass, makeupDoneBy, normClock } from '../domain/ceremony'
-import { ICalendar, ICheck, IArrow } from './icons'
+import { ICalendar, ICheck, IArrow, IBack } from './icons'
 import { groupTasks } from '../domain/tasks'
 import { openWedding, openInvites } from './sheets'
 import { go } from './Shell'
@@ -182,6 +182,7 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
           <span class="lb"><ICheck size={16} />Cần bàn giao</span><b class="n">{dl.length}</b><span class={'sub' + (late ? ' late' : '')}>{late ? `${late} cặp trễ hạn` : 'không cặp nào trễ'}</span></button>
       </div>
     })()}
+    {f !== 'all' && <button class="backlink" onClick={() => setF('all')}><IBack size={16} />Về lịch cưới</button>}
     {f === 'all' && !q && <TodayStrip tasks={tasks} />}
     {f === 'all' && <input class="search" type="search" placeholder="Tìm tên, số điện thoại, ngày 20/12" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} aria-label="Tìm" />}
     {!weddingsReady.value ? <p class="empty">Đang tải…</p>
@@ -216,7 +217,7 @@ function DeliverGroups() {
   if (!rows.length) return <p class="empty"><b>Không còn cặp nào cần giao</b>Tick "Đã giao" ảnh / video trong hồ sơ, rồi bấm "Đã giao" ở đây để xong.</p>
   const u = (x: DRow) => x.c.urgent
   const groups: [string, DRow[]][] = [['Đã giao đủ – bấm xác nhận', rows.filter(x => x.c.allDone)], ['Trễ hạn', rows.filter(x => u(x) != null && u(x)! < 0)],
-    ['Hạn hôm nay', rows.filter(x => u(x) === 0)], [`Sắp tới hạn (≤ ${r} ngày)`, rows.filter(x => u(x) != null && u(x)! > 0 && u(x)! <= r)],
+    ['Hạn hôm nay', rows.filter(x => u(x) === 0)], ['Sắp tới hạn', rows.filter(x => u(x) != null && u(x)! > 0 && u(x)! <= r)],
     ['Còn thời gian', rows.filter(x => u(x) != null && u(x)! > r)]]
   return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
     <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} cặp</small></h2>
@@ -230,16 +231,19 @@ function DeliverRow({ w, c }: { w: Wedding; c: DRow['c'] }) {
   const lines = <span class="dlines">{c.items.map(d => d.delivered
     ? <span class="pill done">{d.kind === 'photo' ? 'Ảnh' : 'Video'} · đã giao</span>
     : <span class={'pill' + (d.left < 0 ? ' late' : d.left <= r ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>)}</span>
-  if (!canEdit()) return <WeddingRow w={w} right={lines} />
-  const need = c.items.length > 1 ? 'ảnh và video' : 'ảnh'
+  // Until every item is ticked in the profile: a plain status. Then the final "Đã giao" button.
+  const waiting = c.items.filter(d => !d.delivered).map(d => d.kind === 'photo' ? 'ảnh' : 'video')
+  const status = <span class="dwait">Chờ giao {waiting.join(', ')}</span>
+  if (!canEdit()) return <WeddingRow w={w} right={<span class="dside">{!c.allDone && status}{lines}</span>} />
   return <div class={'item wrow has-consult' + (w.cancelled ? ' off' : '')}>
     <button class="wopen" onClick={open}><RowBody w={w} /></button>
     <span class="wside">
-      <button class={'consult' + (c.allDone ? '' : ' wait')} aria-disabled={!c.allDone} aria-label={`Đánh dấu đã giao cho ${coupleName(w)}`} onClick={() => {
-        if (!c.allDone) { toast(`Tick Đã giao ${need} trong hồ sơ trước`); return }
-        setDeliverDone(w.id, true)
-        toast(`Đã giao xong – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDeliverDone(w.id, false) })
-      }}><ICheck size={14} />Đã giao</button>
+      {c.allDone
+        ? <button class="consult" aria-label={`Đánh dấu đã giao cho ${coupleName(w)}`} onClick={() => {
+            setDeliverDone(w.id, true)
+            toast(`Đã giao xong – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDeliverDone(w.id, false) })
+          }}><ICheck size={14} />Đã giao</button>
+        : status}
       {lines}
     </span>
   </div>
