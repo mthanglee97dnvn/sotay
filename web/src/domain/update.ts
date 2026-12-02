@@ -10,7 +10,8 @@ export const targetBuild = (html: string, currentSrc: string) => newerBuild(html
  */
 export const updateAction = (target: string, busy: boolean, triedFor: string | null): 'none' | 'reload' | 'offer' =>
   !target ? 'none' : busy || triedFor === target ? 'offer' : 'reload'
-/** A lazily loaded part of the app failed (usually: a new version replaced its file). Reload once per session, never while busy. */
-export const chunkAction = (busy: boolean, tried: boolean): 'none' | 'reload' | 'offer' => tried ? 'none' : busy ? 'offer' : 'reload'
 /** Firebase is finishing a Google sign-in by redirect: a reload now could drop the result. */
 export const signingIn = (keys: string[]) => keys.some(k => k.startsWith('firebase:pendingRedirect'))
+/** Text typed somewhere (a quick-add box, a Gmail to add) that a reload would lose; search boxes do not count. */
+const TEXT = new Set(['text', 'email', 'tel', 'url', 'number', 'textarea'])
+export const hasDraft = (fields: { type: string; value: string }[]) => fields.some(f => TEXT.has(f.type) && f.value.trim() !== '')

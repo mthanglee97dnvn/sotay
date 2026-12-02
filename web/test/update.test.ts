@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { newerBuild, targetBuild, updateAction, chunkAction, signingIn } from '../src/domain/update'
+import { newerBuild, targetBuild, updateAction, signingIn, hasDraft } from '../src/domain/update'
 
 const NEW = '<script type="module" src="/assets/index-NEW1.js"></script>', OLD = '/assets/index-OLD1.js'
 describe('auto update', () => {
@@ -17,10 +17,11 @@ describe('auto update', () => {
     expect(updateAction('index-NEW1.js', false, 'index-NEW1.js')).toBe('offer') // stale cache after the reload: no loop
     expect(updateAction('index-NEW2.js', false, 'index-NEW1.js')).toBe('reload')
   })
-  it('recovers once from a part of the app that failed to load', () => {
-    expect(chunkAction(false, false)).toBe('reload')
-    expect(chunkAction(true, false)).toBe('offer')
-    expect(chunkAction(false, true)).toBe('none')   // already reloaded this session: let the error show, no loop
+  it('sees text typed outside a sheet, not search or ticks', () => {
+    expect(hasDraft([{ type: 'text', value: 'Gọi chốt lịch' }])).toBe(true)
+    expect(hasDraft([{ type: 'email', value: 'a@gmail.com' }, { type: 'checkbox', value: 'on' }])).toBe(true)
+    expect(hasDraft([{ type: 'textarea', value: ' x ' }])).toBe(true)
+    expect(hasDraft([{ type: 'search', value: 'Lan' }, { type: 'checkbox', value: 'on' }, { type: 'month', value: '2026-12' }, { type: 'text', value: '  ' }])).toBe(false)
   })
   it('knows when a Google sign-in by redirect is finishing', () => {
     expect(signingIn(['firebase:pendingRedirect:AIza:[DEFAULT]', 'x'])).toBe(true)
