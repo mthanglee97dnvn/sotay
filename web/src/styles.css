@@ -397,3 +397,21 @@ span.consult, .wrow span.consult { cursor: inherit; min-height: 0; min-width: 0;
 .wrow .pill.late, .deliver .late { color: var(--late); }
 .deliver .dl { display: grid; gap: 8px; }
 .deliver .dl + .dl { border-top: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); padding-top: 12px; }
+/* Trang chủ: hai thẻ lớn Cần hẹn tư vấn / Cần bàn giao; tháng xổ xuống */
+.bigcards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.bigcard { display: grid; gap: 2px; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); cursor: pointer; min-height: 104px; }
+.bigcard .lb { display: flex; align-items: center; gap: 6px; font: 600 var(--fs-sm)/1.2 var(--body); color: var(--muted); }
+.bigcard .n { font: 800 34px/1.05 var(--display, var(--body)); font-variant-numeric: tabular-nums; }
+.bigcard .sub { font-size: var(--fs-sm); color: var(--muted); }
+.bigcard .sub.late { color: var(--late); font-weight: 600; }
+.bigcard[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); border-color: var(--solid); }
+.bigcard[aria-pressed="true"] .lb, .bigcard[aria-pressed="true"] .sub { color: inherit; opacity: .8; }
+.months { display: grid; gap: 10px; }
+.month { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.monthhead { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: 700 var(--fs-md) var(--display, var(--body)); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.monthhead .cnt { font: 500 var(--fs-sm) var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.month.on .monthhead { border-bottom: 1px solid var(--line); }
+.month .list { padding: 0 2px 0 8px; }
+.monthhead .grow { text-align: left; }
+h2.roll.late { color: var(--late); }
+@media (prefers-reduced-motion: reduce) { .monthhead svg { transition: none !important; } }

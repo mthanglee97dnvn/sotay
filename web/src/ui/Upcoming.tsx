@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks'
+import { signal } from '@preact/signals'
 import { weddingsReady, saveWedding, visibleWeddings } from '../data/weddings'
 import { leadDays, canEdit, deliverSettings } from '../data/org'
 import { deadlines, leftText, tracked } from '../domain/deliver'
@@ -16,7 +17,8 @@ import { SwipeRow } from './SwipeRow'
 import { toast } from './toast'
 import { Logo } from './Logo'
 
-type Filter = 'all' | 'consult'
+type Filter = 'all' | 'consult' | 'deliver'
+const IChev = ({ open }: { open: boolean }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style={`transition:transform .2s;transform:rotate(${open ? 180 : 0}deg)`}><path d="M6 9l6 6 6-6" /></svg>
 
 /** Groups weddings (already in date order) by month: "Tháng 12/2026". */
 const rolls = (ws: Wedding[]) => ws.reduce<[string, Wedding[]][]>((a, w) => {
@@ -44,7 +46,7 @@ function setConsult(w: Wedding, v: boolean, btn: HTMLElement) {
   lastConsultTap = Date.now()
   saveWedding({ id: w.id, consultDone: v })
   // If the row left the list, keep keyboard focus somewhere sensible.
-  requestAnimationFrame(() => { if (!btn.isConnected) (document.querySelector('.stat[aria-pressed="true"]') as HTMLElement | null)?.focus() })
+  requestAnimationFrame(() => { if (!btn.isConnected) (document.querySelector('.bigcard[aria-pressed="true"]') as HTMLElement | null)?.focus() })
   toast(v ? 'Đã đánh dấu đã tư vấn' : 'Đã bỏ đánh dấu', false, { label: 'Hoàn tác', run: () => saveWedding({ id: w.id, consultDone: !v }) })
 }
 
@@ -156,7 +158,7 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
   let future = found.filter(w => !w.date || daysUntil(w.date) >= 0)
   let past = found.filter(w => w.date && daysUntil(w.date) < 0).reverse()
   if (f === 'consult') { future = future.filter(w => consultDue(w, leadDays.value)); past = [] }
-  const toggle = (x: Filter) => setF(f === x ? 'all' : x)
+  const toggle = (x: Filter) => { setQ(''); setF(f === x ? 'all' : x) }
   const next = f === 'all' && !q ? ws.find(w => w.date && daysUntil(w.date) >= 0) : undefined
   const [wd, dmy] = dateLong(todayVN()).split(', ')
   return <main class="page">
@@ -170,16 +172,24 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
     </header>
     {newForms > 0 && <button class="banner" onClick={() => (openInvites.value = true)}>{formsBanner(newForms, updatedForms)}</button>}
     {next && <Hero w={next} />}
-    <div class="stats" role="group" aria-label="Lọc">
-      <button class="stat" aria-pressed={f === 'consult'} onClick={() => toggle('consult')}><span class="ic"><span><ICalendar size={15} /></span></span><b>{chips.consult}</b><span class="lb">Cần hẹn tư vấn</span></button>
-      <button class="stat" onClick={() => go('tasks')}><span class="ic"><span><ICheck size={15} /></span></span><b>{chips.today}</b><span class="lb">Việc hôm nay</span></button>
-    </div>
+    {(() => {
+      const dl = deliverRowsOf()
+      const late = dl.filter(r => r.d.left < 0).length
+      return <div class="bigcards" role="group" aria-label="Lọc">
+        <button class="bigcard" aria-pressed={f === 'consult'} onClick={() => toggle('consult')}>
+          <span class="lb"><ICalendar size={16} />Cần hẹn tư vấn</span><b class="n">{chips.consult}</b><span class="sub">còn ≤ {leadDays.value} ngày tới lễ</span></button>
+        <button class="bigcard" aria-pressed={f === 'deliver'} onClick={() => toggle('deliver')}>
+          <span class="lb"><ICheck size={16} />Cần bàn giao</span><b class="n">{dl.length}</b><span class={'sub' + (late ? ' late' : '')}>{late ? `${late} bộ trễ hạn` : 'không bộ nào trễ'}</span></button>
+      </div>
+    })()}
     {f === 'all' && !q && <TodayStrip tasks={tasks} />}
-    <input class="search" type="search" placeholder="Tìm tên, số điện thoại, ngày 20/12" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} aria-label="Tìm" />
-    {!weddingsReady.value ? <p class="empty">Đang tải…</p> : <>
-      {f === 'all' && !q && <DeliverList />}
+    {f === 'all' && <input class="search" type="search" placeholder="Tìm tên, số điện thoại, ngày 20/12" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} aria-label="Tìm" />}
+    {!weddingsReady.value ? <p class="empty">Đang tải…</p>
+      : f === 'consult' ? <ConsultMonths ws={future} />
+      : f === 'deliver' ? <DeliverGroups />
+      : <>
       {future.length ? rolls(future).map(([m, ws]) => <><h2 class="roll">{m}<small>{ws.length} đám</small></h2><div class="list wrows">{ws.map(w => <SwipeRow key={w.id} w={w}><WeddingRow w={w} consult /></SwipeRow>)}</div></>)
-        : f === 'all' && !q ? <p class="empty"><b>Chưa có lễ nào sắp tới</b>Bấm nút + để thêm lễ hoặc gửi phiếu cho khách điền.</p>
+        : !q ? <p class="empty"><b>Chưa có lễ nào sắp tới</b>Bấm nút + để thêm lễ hoặc gửi phiếu cho khách điền.</p>
         : <p class="empty">Không có lễ nào khớp. Thử gõ tên khác, hoặc bấm lại bộ lọc để tắt.</p>}
       {past.length > 0 && (showPast || q
         ? <><h2>Đã qua<small>{past.length} đám</small></h2><div class="list wrows">{past.map(w => <SwipeRow key={w.id} w={w}><WeddingRow w={w} right={<span class="txt">{dm(w.date)}</span>} /></SwipeRow>)}</div></>
@@ -188,17 +198,38 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
   </main>
 }
 
-/** Ceremonies already held whose photos/video are not delivered yet, most urgent first. */
-function DeliverList() {
+/** Two big cards filter the list: Cần hẹn tư vấn (by month, folding) and Cần bàn giao (by urgency). */
+/** Open delivery deadlines of ceremonies already held, most urgent first. */
+function deliverRowsOf() {
   const cfg = deliverSettings.value, today = todayVN()
-  // Same rule as the mail script: nothing before the day it started (old sets have no delivered mark).
-  if (!cfg.since) return null
-  const rows = visibleWeddings.value
+  if (!cfg.since) return []
+  return visibleWeddings.value
     .filter(w => w.date && w.date <= today && !w.cancelled)
     .flatMap(w => deadlines(w, cfg, today).filter(d => tracked(d, today, cfg.since)).map(d => ({ w, d })))
     .sort((a, b) => a.d.left - b.d.left || a.w.date.localeCompare(b.w.date))
-  if (!rows.length) return null
-  return <><h2 class="roll">Cần bàn giao<small>{rows.length} bộ</small></h2>
-    <div class="list wrows">{rows.map(({ w, d }) => <WeddingRow key={w.id + d.kind} w={w}
-      right={<span class={'pill' + (d.left < 0 ? ' late' : d.left <= cfg.remindDays ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>} />)}</div></>
+}
+const dPill = (d: { kind: string; left: number; delivered?: number }) => <span class={'pill' + (d.left < 0 ? ' late' : d.left <= deliverSettings.value.remindDays ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>
+
+/** Bàn giao grouped by urgency. */
+function DeliverGroups() {
+  const rows = deliverRowsOf(), r = deliverSettings.value.remindDays
+  if (!rows.length) return <p class="empty"><b>Không còn bộ nào cần giao</b>Bộ nào bấm "Đã giao" trong hồ sơ sẽ rời khỏi đây.</p>
+  const groups: [string, typeof rows][] = [['Trễ hạn', rows.filter(x => x.d.left < 0)], ['Hạn hôm nay', rows.filter(x => x.d.left === 0)],
+    [`Sắp tới hạn (≤ ${r} ngày)`, rows.filter(x => x.d.left > 0 && x.d.left <= r)], ['Còn thời gian', rows.filter(x => x.d.left > r)]]
+  return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
+    <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} bộ</small></h2>
+    <div class="list wrows">{g.map(({ w, d }) => <WeddingRow key={w.id + d.kind} w={w} right={dPill(d)} />)}</div></>)}</>
+}
+
+/** Cần hẹn tư vấn by month; each month folds open/closed (this month open). */
+const openMonths = signal<string[] | null>(null)
+function ConsultMonths({ ws }: { ws: Wedding[] }) {
+  const groups = rolls(ws)
+  if (!groups.length) return <p class="empty"><b>Không còn khách nào cần hẹn</b>Đã tư vấn hết các lễ sắp tới.</p>
+  const open = openMonths.value ?? [groups[0][0]]
+  const flip = (m: string) => (openMonths.value = open.includes(m) ? open.filter(x => x !== m) : [...open, m])
+  return <div class="months">{groups.map(([m, g]) => { const on = open.includes(m); return <section class={'month' + (on ? ' on' : '')}>
+    <button class="monthhead" aria-expanded={on} onClick={() => flip(m)}><span class="grow">{m}</span><span class="cnt">{g.length} khách</span><IChev open={on} /></button>
+    {on && <div class="list wrows">{g.map(w => <SwipeRow key={w.id} w={w}><WeddingRow w={w} consult /></SwipeRow>)}</div>}
+  </section> })}</div>
 }

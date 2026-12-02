@@ -779,7 +779,12 @@ with sync_playwright() as p:
             g.goto(BASE)
             return g
         g = open_as('admin@test.vn')
-        lst = g.locator('h2', has_text='Cần bàn giao').locator('xpath=following-sibling::div[1]')
+        card = g.get_by_role('button', name=re.compile('Cần bàn giao'))
+        expect(card).to_contain_text('8')            # 3 here + the shared seed's past weddings
+        expect(card).to_contain_text('3 bộ trễ hạn')
+        card.click()
+        lst = g.locator('main')
+        expect(g.locator('h2', has_text='Trễ hạn')).to_be_visible()
         expect(lst).to_contain_text('Ảnh · còn 2 ngày')
         expect(lst).to_contain_text('Ảnh · trễ 2 ngày')
         expect(lst).to_contain_text('Video · còn 17 ngày')
@@ -795,14 +800,36 @@ with sync_playwright() as p:
         assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") is None
         g.get_by_role('button', name='Đóng').click()
         expect(lst).not_to_contain_text('Ảnh · còn 2 ngày')
+        card.click()   # tap again: back to the calendar
+        expect(g.locator('h2', has_text='Trễ hạn')).to_have_count(0)
         g.close()
         g = open_as('vo@test.vn')
+        g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
         g.locator('.wrow', has_text='Hảo').first.click()
         expect(g.get_by_label('Người chỉnh ảnh')).to_have_count(0)
         expect(g.locator('.deliver')).to_contain_text('Người chỉnh ảnh: chưa chia')
         expect(g.get_by_role('button', name='Đã giao ảnh')).to_be_visible()
         g.close()
     check('Hạn bàn giao: list, assign (admin), mark delivered (editors too)', deliver_ui)
+    def consult_months():
+        seed = dict(SEED)
+        for i, n in enumerate([3, 8, 20, 40]):
+            k, w = W(f'cm{i}', bride=f'Khách {i}', groom='X', date=d(n)); seed[k] = w
+        g = b.new_page(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Ho_Chi_Minh')
+        g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','upcoming')")
+        g.goto(BASE)
+        g.get_by_role('button', name=re.compile('Cần hẹn tư vấn')).click()
+        heads = g.locator('.monthhead')
+        expect(heads.first).to_have_attribute('aria-expanded', 'true')     # this month open
+        expect(heads.nth(1)).to_have_attribute('aria-expanded', 'false')   # later months folded
+        expect(g.locator('.wrow', has_text='Khách 3')).to_have_count(0)
+        heads.nth(1).click()
+        expect(g.locator('.wrow', has_text='Khách 3')).to_be_visible()
+        heads.first.click()
+        expect(g.locator('.wrow', has_text='Khách 0')).to_have_count(0)
+        g.close()
+    check('Cần hẹn tư vấn: one card per month, folding open and closed', consult_months)
     def payroll_email():
         seed = dict(SEED)
         seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
