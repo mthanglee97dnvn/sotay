@@ -1,3 +1,4 @@
+import { Fragment } from 'preact'
 import { useState, useEffect } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import { weddingsReady, saveWedding, visibleWeddings, setDeliverDone } from '../data/weddings'
@@ -219,9 +220,9 @@ function DeliverGroups() {
   const groups: [string, DRow[]][] = [['Chờ xác nhận', rows.filter(x => x.c.allDone)], ['Trễ hạn', rows.filter(x => u(x) != null && u(x)! < 0)],
     ['Hạn hôm nay', rows.filter(x => u(x) === 0)], ['Sắp tới hạn', rows.filter(x => u(x) != null && u(x)! > 0 && u(x)! <= r)],
     ['Còn thời gian', rows.filter(x => u(x) != null && u(x)! > r)]]
-  return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
+  return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <Fragment key={t}>
     <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} cặp</small></h2>
-    <div class="list wrows">{g.map(x => <DeliverRow key={x.w.id} w={x.w} c={x.c} />)}</div></>)}</>
+    <div class="list wrows">{g.map(x => <DeliverRow key={x.w.id} w={x.w} c={x.c} />)}</div></Fragment>)}</>
 }
 
 /** One couple: each item's state; the final "Đã giao" works only once every item was ticked in the profile. */

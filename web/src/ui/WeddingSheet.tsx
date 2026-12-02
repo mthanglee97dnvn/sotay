@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useState, useRef } from 'preact/hooks'
 import { weddings, saveWedding, deleteWedding, visibleWeddings, setDelivered, setAssignee } from '../data/weddings'
 import { canEdit, isAdmin, myEmail, leadDays, deliverSettings } from '../data/org'
 import { fieldsFor, TIME_KEYS, makeupDoneBy, normClock, inputProps } from '../domain/ceremony'
@@ -24,6 +24,7 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
   const [dirty, setDirty] = useState(!o.id)
   const [base, setBase] = useState<Wedding>(d)
   const edit = canEdit()
+  const brideRef = useRef<HTMLInputElement>(null)
   // Fields that come from the calendar are edited in Framevis / Google Calendar, not here.
   const fromCal = !!d.source
   // Only fields the calendar filled are locked; empty ones stay editable (e.g. from the client form).
@@ -33,7 +34,7 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
   const put = (k: string, v: string) => isTime(k) ? set({ times: { ...d.times, [k]: v } }) : set({ [k]: v } as Partial<Wedding>)
   const close = () => { if (dirty && edit && !confirm('Có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?')) return; openWedding.value = null }
   const save = () => {
-    if (!d.bride.trim() && !d.groom.trim()) { toast('Nhập tên cô dâu hoặc chú rể', true); document.querySelector<HTMLInputElement>('[aria-labelledby="f-bride"]')?.focus(); return }
+    if (!d.bride.trim() && !d.groom.trim()) { toast('Nhập tên cô dâu hoặc chú rể', true); brideRef.current?.focus(); return }
     const id = d.id ? saveWedding({ id: d.id, ...diffPatch(base, d) }) : saveWedding({ ...d, id: undefined })
     setD({ ...d, id }); setBase({ ...d, id }); setDirty(false); toast('Đã lưu hồ sơ')
     if (!o.id) openWedding.value = { id }
@@ -57,7 +58,7 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
           : f.k === 'kind' ? <label class="field"><span id="f-kind">Loại lễ</span>
               <select aria-labelledby="f-kind" disabled={locked('kind')} value={d.kind} onChange={e => set({ kind: (e.target as HTMLSelectElement).value as Kind })}>{KINDS.map(k => <option>{k}</option>)}</select></label>
           : <label class={'field' + (f.full ? ' full' : '')}><span id={'f-' + f.k}>{f.l}</span>
-              <input {...inputProps(f.type)} aria-labelledby={'f-' + f.k} aria-describedby={(f.type === 'date' && get(f.k!)) || f.hint ? 'f-' + f.k + '-hint' : undefined} disabled={f.derived || locked(f.k!)} value={f.derived ? makeupDoneBy(d.times[f.from!], f.minus) : get(f.k!)} placeholder={f.type === 'time' && !f.derived ? 'vd: 07:30' : f.ph}
+              <input ref={f.k === 'bride' ? brideRef : undefined} {...inputProps(f.type)} aria-labelledby={'f-' + f.k} aria-describedby={(f.type === 'date' && get(f.k!)) || f.hint ? 'f-' + f.k + '-hint' : undefined} disabled={f.derived || locked(f.k!)} value={f.derived ? makeupDoneBy(d.times[f.from!], f.minus) : get(f.k!)} placeholder={f.type === 'time' && !f.derived ? 'vd: 07:30' : f.ph}
                 onBlur={f.type === 'time' && !f.derived ? (e => { const v = normClock((e.target as HTMLInputElement).value); if (v && v !== get(f.k!)) put(f.k!, v) }) : undefined}
                 onInput={e => put(f.k!, (e.target as HTMLInputElement).value)} />
               {f.type === 'date' && get(f.k!) ? <span class="hint" id={'f-' + f.k + '-hint'}>{dateLong(get(f.k!))}</span> : f.hint && <span class="hint" id={'f-' + f.k + '-hint'}>{f.hint}</span>}</label>)}
