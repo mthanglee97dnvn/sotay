@@ -60,27 +60,27 @@ export function WeddingRow({ w, right, consult }: { w: Wedding; right?: preact.C
   const label = w.consultDone ? <><ICheck size={14} />Đã tư vấn</> : 'Chưa tư vấn'
   const cnt = right ?? (n != null && n >= 0 && <span class="pill">{n === 0 ? 'Hôm nay' : n === 1 ? 'Ngày mai' : `Còn ${n} ngày`}</span>)
   // Editors get two separate buttons (open the profile / toggle consult): a button may not sit inside another.
+  // With the consult control on the right, the countdown moves under the name: one thing on each side, shorter rows.
   if (showConsult && canEdit()) return <div class={cls + ' has-consult'}>
-    <button class="wopen" onClick={open}><RowBody w={w} /></button>
+    <button class="wopen" onClick={open}><RowBody w={w} when={cnt} /></button>
     <span class="wside">
       <button class={'consult' + (w.consultDone ? ' done' : '')} aria-label={`${w.consultDone ? 'Bỏ đánh dấu' : 'Đánh dấu'} đã tư vấn cho ${coupleName(w)}`} onClick={e => setConsult(w, !w.consultDone, e.currentTarget as HTMLElement)}>{label}</button>
-      {cnt}
     </span>
   </div>
   return <button class={cls} onClick={open}>
-    <RowBody w={w} />
-    {showConsult ? <span class="wside"><span class={'consult' + (w.consultDone ? ' done' : '')}>{label}</span>{cnt}</span> : cnt}
+    <RowBody w={w} when={showConsult ? cnt : undefined} />
+    {showConsult ? <span class="wside"><span class={'consult' + (w.consultDone ? ' done' : '')}>{label}</span></span> : cnt}
   </button>
 }
 
-function RowBody({ w }: { w: Wedding }) {
+function RowBody({ w, when }: { w: Wedding; when?: preact.ComponentChildren }) {
   return <>
     <span class="tile">
       {w.date ? <><b>{w.date.slice(8, 10)}</b><small>{weekday(w.date)}</small></> : <small>?</small>}
     </span>
     <div class="grow">
       <div class="nm"><Names w={w} /></div>
-      <div class="meta"><em class={kindClass(w.kind)}>{w.kind}</em>{w.hasVideo ? ' · Có quay' : ''}</div>
+      <div class="meta"><em class={kindClass(w.kind)}>{w.kind}</em>{w.hasVideo ? ' · Có quay' : ''}{when ? <> · {when}</> : null}</div>
       {w.cancelled && <div class="note">Đã huỷ trên lịch</div>}
     </div>
   </>
@@ -216,7 +216,7 @@ function DeliverGroups() {
   const rows = deliverRowsOf(), r = deliverSettings.value.remindDays
   if (!rows.length) return <p class="empty"><b>Không còn cặp nào cần giao</b>Tick "Đã giao" ảnh / video trong hồ sơ, rồi bấm "Đã giao" ở đây để xong.</p>
   const u = (x: DRow) => x.c.urgent
-  const groups: [string, DRow[]][] = [['Đã giao đủ – bấm xác nhận', rows.filter(x => x.c.allDone)], ['Trễ hạn', rows.filter(x => u(x) != null && u(x)! < 0)],
+  const groups: [string, DRow[]][] = [['Chờ xác nhận', rows.filter(x => x.c.allDone)], ['Trễ hạn', rows.filter(x => u(x) != null && u(x)! < 0)],
     ['Hạn hôm nay', rows.filter(x => u(x) === 0)], ['Sắp tới hạn', rows.filter(x => u(x) != null && u(x)! > 0 && u(x)! <= r)],
     ['Còn thời gian', rows.filter(x => u(x) != null && u(x)! > r)]]
   return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
@@ -231,10 +231,8 @@ function DeliverRow({ w, c }: { w: Wedding; c: DRow['c'] }) {
   const lines = <span class="dlines">{c.items.map(d => d.delivered
     ? <span class="pill done">{d.kind === 'photo' ? 'Ảnh' : 'Video'} · đã giao</span>
     : <span class={'pill' + (d.left < 0 ? ' late' : d.left <= r ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>)}</span>
-  // Until every item is ticked in the profile: a plain status. Then the final "Đã giao" button.
-  const waiting = c.items.filter(d => !d.delivered).map(d => d.kind === 'photo' ? 'ảnh' : 'video')
-  const status = <span class="dwait">Chờ giao {waiting.join(', ')}</span>
-  if (!canEdit()) return <WeddingRow w={w} right={<span class="dside">{!c.allDone && status}{lines}</span>} />
+  // The final "Đã giao" appears once every item is ticked in the profile; until then the lines say what is left.
+  if (!canEdit()) return <WeddingRow w={w} right={lines} />
   return <div class={'item wrow has-consult' + (w.cancelled ? ' off' : '')}>
     <button class="wopen" onClick={open}><RowBody w={w} /></button>
     <span class="wside">
@@ -243,7 +241,7 @@ function DeliverRow({ w, c }: { w: Wedding; c: DRow['c'] }) {
             setDeliverDone(w.id, true)
             toast(`Đã giao xong – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDeliverDone(w.id, false) })
           }}><ICheck size={14} />Đã giao</button>
-        : status}
+        : null}
       {lines}
     </span>
   </div>

@@ -126,7 +126,7 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
               </select></label>
           : <div class="small">{whoLabel(dl.kind as DKind)}: {by?.name || 'chưa chia'}</div>}
         {canEdit() && (dl.delivered
-          ? <button class="btn ghost sm fit" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
+          ? <button class="btn sm fit" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
           : <button class="btn sm fit" onClick={() => mark(true)}><ICheck size={16} />Đã giao {k}</button>)}
       </div>
     })}
