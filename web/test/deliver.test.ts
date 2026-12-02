@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { deliverCfg, tracked, LATE_MAX, coupleDeliver, assignMail, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
 import { emptyWedding } from '../src/domain/wedding'
 import type { Wedding } from '../src/domain/types'
-import { newerBuild } from '../src/domain/update'
 
 const w = (o: Partial<Wedding> = {}): Wedding => ({ ...emptyWedding('a@x.vn'), id: 'w1', bride: 'Thanh Huyền', groom: 'Văn Thương', date: '2026-11-24', hasVideo: true, ...o })
 const cfg = deliverCfg({})
@@ -72,11 +71,6 @@ Mở Sổ Tay: https://sotay.mthangleestudio.com/
 
 MThanglee Studio` })
     expect(assignMail('Hiếu Trần', items.slice(1), '2026-12-02', 2).subject).toBe('Giao việc: chỉnh ảnh – Thanh Loan & Đắc Ánh (hạn 04/12)')
-  })
-  it('tells whether a newer app build is out', () => {
-    expect(newerBuild('<script type="module" src="/assets/index-NEW1.js"></script>', '/assets/index-OLD1.js')).toBe(true)
-    expect(newerBuild('<script type="module" src="/assets/index-OLD1.js"></script>', 'https://x/assets/index-OLD1.js')).toBe(false)
-    expect(newerBuild('<html>offline</html>', '/assets/index-OLD1.js')).toBe(false)
   })
   it('writes the reminder mail', () => {
     expect(deliverMail(w(), 'photo', '2026-12-04', '2026-12-02', 'Hiếu Trần')).toEqual({

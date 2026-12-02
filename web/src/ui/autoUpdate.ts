@@ -1,20 +1,22 @@
-import { newerBuild } from '../domain/update'
-import { openWedding, openTask, openInvites } from './sheets'
+import { targetBuild, updateAction } from '../domain/update'
 import { toast } from './toast'
 
 // Phones keep the old page: on start and each time the app comes back, check for a new version.
-// Nothing open: reload at once. A sheet open (maybe unsaved typing): offer it instead.
+// Nothing open: reload once. Any sheet open or a field being typed in: offer it instead, never lose typing.
+const KEY = 'sotay-reloaded-for'
 let last = 0, offered = false
+const busy = () => !!document.querySelector('section.sheet, [role=dialog]') || !!(document.activeElement as HTMLElement | null)?.matches?.('input, textarea, select')
+const tried = () => { try { return sessionStorage.getItem(KEY) } catch { return null } }
 async function check() {
   if (Date.now() - last < 60_000 || offered) return
   last = Date.now()
   const cur = (document.querySelector('script[type="module"][src*="/assets/index-"]') as HTMLScriptElement | null)?.src
   if (!cur) return
   try {
-    const html = await (await fetch('/', { cache: 'no-store' })).text()
-    if (!newerBuild(html, cur)) return
-    if (!openWedding.value && !openTask.value && !openInvites.value) location.reload()
-    else { offered = true; toast('Có bản Sổ Tay mới', false, { label: 'Tải lại', run: () => location.reload() }) }
+    const target = targetBuild(await (await fetch('/', { cache: 'no-store' })).text(), cur)
+    const act = updateAction(target, busy(), tried())
+    if (act === 'reload') { try { sessionStorage.setItem(KEY, target) } catch { /* private mode: offer next time */ } location.reload() }
+    else if (act === 'offer') { offered = true; toast('Có bản Sổ Tay mới', false, { label: 'Tải lại', run: () => location.reload() }) }
   } catch { /* offline: try next time */ }
 }
 export function startAutoUpdate() {
