@@ -43,6 +43,9 @@ export interface Wedding {
   purgeKeys?: string[]
   /** Fields the calendar filled; locked in the app and cleared if removed from the calendar. */
   calFields?: string[]
+  /** Who edits the photos / cuts the video (a Chấm công person; name copied for non-admins). */
+  photoBy?: { id: string; name: string }
+  videoBy?: { id: string; name: string }
 }
 
 export interface Task {
@@ -61,6 +64,12 @@ export interface Org {
   admin: string
   roles: Record<string, 'editor' | 'viewer'>
   consultLeadDays?: number
+  /** Hạn bàn giao settings (days after the ceremony; reminder lead). */
+  deliverPhotoDays?: number
+  deliverVideoDays?: number
+  deliverRemindDays?: number
+  /** Set by the mail script on its first deadline check: older deadlines are never reminded. */
+  deliverSince?: string
   framevisCalId?: string
   createdAt?: number
 }
