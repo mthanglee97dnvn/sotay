@@ -779,30 +779,78 @@ with sync_playwright() as p:
             g.goto(BASE)
             return g
         g = open_as('admin@test.vn')
-        lst = g.locator('h2', has_text='Cần bàn giao').locator('xpath=following-sibling::div[1]')
-        expect(lst).to_contain_text('Ảnh · còn 2 ngày')
-        expect(lst).to_contain_text('Ảnh · trễ 2 ngày')
-        expect(lst).to_contain_text('Video · còn 17 ngày')
-        lst.locator('.wrow', has_text='Văn Thương').first.click()
+        card = g.get_by_role('button', name=re.compile('Cần bàn giao'))
+        expect(card).to_contain_text('cặp trễ hạn')
+        card.click()
+        lst = g.locator('main')
+        expect(g.locator('h2', has_text='Trễ hạn')).to_be_visible()
+        row = lst.locator('.wrow', has_text='Văn Thương')
+        expect(row).to_have_count(1)                       # one row per couple
+        expect(row).to_contain_text('Ảnh · còn 2 ngày')
+        expect(row).to_contain_text('Video · còn 17 ngày')
+        expect(lst.locator('.wrow', has_text='Hảo')).to_contain_text('Ảnh · trễ 2 ngày')
+        done = g.get_by_role('button', name='Đánh dấu đã giao cho Thanh Huyền & Văn Thương')
+        expect(done).to_have_attribute('aria-disabled', 'true')   # photo and video not ticked yet
+        done.click(force=True)   # a tap still explains what is missing
+        expect(g.get_by_text('Tick Đã giao ảnh và video trong hồ sơ trước')).to_be_visible()
+        row.locator('.wopen').click()
         sel = g.get_by_label('Người chỉnh ảnh')
         expect(sel.locator('option')).to_have_count(2)   # Chưa chia + the visible person
         sel.select_option(label='Hiếu Trần'); g.wait_for_timeout(250)
         assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") == {'id': 'h', 'name': 'Hiếu Trần'}
-        g.get_by_role('button', name='Đã giao ảnh').click(); g.wait_for_timeout(250)
+        g.get_by_role('button', name='Đã giao ảnh', exact=True).click(); g.wait_for_timeout(250)
         assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photo.deliveredAt"), (int, float))
         expect(g.locator('.deliver')).to_contain_text('Đã giao 17/11')
         sel.select_option(label='Chưa chia'); g.wait_for_timeout(250)
         assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") is None
         g.get_by_role('button', name='Đóng').click()
-        expect(lst).not_to_contain_text('Ảnh · còn 2 ngày')
+        expect(row).to_contain_text('Ảnh · đã giao')
+        expect(done).to_have_attribute('aria-disabled', 'true')   # video still open
+        row.locator('.wopen').click()
+        g.get_by_role('button', name='Đã giao video', exact=True).click(); g.wait_for_timeout(250)
+        g.get_by_role('button', name='Đóng').click()
+        expect(done).to_have_attribute('aria-disabled', 'false')
+        done.click(); g.wait_for_timeout(250)
+        assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').deliverDone"), (int, float))
+        expect(row).to_have_count(0)                       # confirmed: leaves the list
+        g.get_by_role('button', name='Hoàn tác').click(); g.wait_for_timeout(250)
+        assert 'deliverDone' not in g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv')")
+        expect(row).to_have_count(1)
+        card.click()   # tap again: back to the calendar
+        expect(g.locator('h2', has_text='Trễ hạn')).to_have_count(0)
+        g.close()
+        g = open_as('xem@test.vn')   # view-only: no button
+        g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
+        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_have_count(0)
         g.close()
         g = open_as('vo@test.vn')
-        g.locator('.wrow', has_text='Hảo').first.click()
+        g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
+        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_be_visible()
+        g.locator('.wrow', has_text='Hảo').first.locator('.wopen').click()
         expect(g.get_by_label('Người chỉnh ảnh')).to_have_count(0)
         expect(g.locator('.deliver')).to_contain_text('Người chỉnh ảnh: chưa chia')
-        expect(g.get_by_role('button', name='Đã giao ảnh')).to_be_visible()
+        expect(g.get_by_role('button', name='Đã giao ảnh', exact=True)).to_be_visible()
         g.close()
     check('Hạn bàn giao: list, assign (admin), mark delivered (editors too)', deliver_ui)
+    def consult_months():
+        seed = dict(SEED)
+        for i, n in enumerate([3, 8, 20, 40]):
+            k, w = W(f'cm{i}', bride=f'Khách {i}', groom='X', date=d(n)); seed[k] = w
+        g = b.new_page(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Ho_Chi_Minh')
+        g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','upcoming')")
+        g.goto(BASE)
+        g.get_by_role('button', name=re.compile('Cần hẹn tư vấn')).click()
+        heads = g.locator('.monthhead')
+        expect(heads.first).to_have_attribute('aria-expanded', 'true')     # this month open
+        expect(heads.nth(1)).to_have_attribute('aria-expanded', 'false')   # later months folded
+        expect(g.locator('.wrow', has_text='Khách 3')).to_have_count(0)
+        heads.nth(1).click()
+        expect(g.locator('.wrow', has_text='Khách 3')).to_be_visible()
+        heads.first.click()
+        expect(g.locator('.wrow', has_text='Khách 0')).to_have_count(0)
+        g.close()
+    check('Cần hẹn tư vấn: one card per month, folding open and closed', consult_months)
     def payroll_email():
         seed = dict(SEED)
         seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}

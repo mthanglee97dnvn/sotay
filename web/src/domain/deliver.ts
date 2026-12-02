@@ -64,3 +64,14 @@ export function deliverMail(w: Wedding, kind: DKind, due: string, today: string,
 export const deliverEvent = (w: Wedding, kind: DKind, due: string) => ({
   title: `Hạn giao ${what(kind)} – ${coupleName(w)}`, description: `Lễ ${w.kind} ${dmy(w.date)} · Mở Sổ Tay: ${APP}`, date: due,
 })
+
+/** The Cần bàn giao list has one entry per couple: shown while any item is followed, or once every item is
+ *  delivered until the final "Đã giao" confirmation (`deliverDone`). `urgent` = days left on the most pressing open item. */
+export function coupleDeliver(w: Wedding, cfg: DeliverCfg, today: string) {
+  const items = w.date && w.date <= today && !w.cancelled ? deadlines(w, cfg, today) : []
+  const open = items.filter(d => !d.delivered)
+  const allDone = items.length > 0 && open.length === 0
+  const inList = !w.deliverDone && !!cfg.since && (open.some(d => tracked(d, today, cfg.since)) || (allDone && items.some(d => d.due >= cfg.since!)))
+  const urgent = open.length ? Math.min(...open.map(d => d.left)) : null
+  return { items, allDone, inList, urgent }
+}

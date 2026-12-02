@@ -46,6 +46,8 @@ export interface Wedding {
   /** Who edits the photos / cuts the video (a Chấm công person; name copied for non-admins). */
   photoBy?: { id: string; name: string }
   videoBy?: { id: string; name: string }
+  /** Cần bàn giao: the final 'Đã giao' once every item is delivered; the couple leaves the list. */
+  deliverDone?: number
 }
 
 export interface Task {
