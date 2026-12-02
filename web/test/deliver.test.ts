@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deliverCfg, tracked, LATE_MAX, coupleDeliver, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
+import { deliverCfg, tracked, LATE_MAX, coupleDeliver, assignMail, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
 import { emptyWedding } from '../src/domain/wedding'
 import type { Wedding } from '../src/domain/types'
 
@@ -55,6 +55,22 @@ describe('delivery deadlines', () => {
     expect(coupleDeliver(w(), deliverCfg({ deliverSince: '2026-12-20' }), '2026-12-02').inList).toBe(false)   // before the start day
     expect(coupleDeliver(w({ date: '2026-12-10' }), c, '2026-12-02').inList).toBe(false)   // not held yet
     expect(coupleDeliver(w({ cancelled: true }), c, '2026-12-02').inList).toBe(false)
+  })
+  it('writes one assignment mail listing every set given to the editor', () => {
+    const items = [{ w: w({ date: '2026-11-07', bride: 'Trâm Anh', groom: 'Trọng Khánh' }), kind: 'video' as const, due: '2026-12-02' }, { w: w({ bride: 'Thanh Loan', groom: 'Đắc Ánh' }), kind: 'photo' as const, due: '2026-12-04' }]
+    expect(assignMail('Nguyên', items, '2026-12-02', 2)).toEqual({
+      subject: 'MThanglee Studio giao việc: 2 bộ cần giao',
+      body: `Chào Nguyên,
+
+MThanglee Studio vừa giao cho bạn:
+- Dựng video – Trâm Anh & Trọng Khánh (Cưới 07/11/2026): hạn 02/12, hạn hôm nay
+- Chỉnh ảnh – Thanh Loan & Đắc Ánh (Cưới 24/11/2026): hạn 04/12, còn 2 ngày
+
+Sổ Tay sẽ gửi mail nhắc bạn trước hạn 2 ngày, đúng ngày hạn và mỗi sáng nếu trễ.
+Mở Sổ Tay: https://sotay.mthangleestudio.com/
+
+MThanglee Studio` })
+    expect(assignMail('Hiếu Trần', items.slice(1), '2026-12-02', 2).subject).toBe('Giao việc: chỉnh ảnh – Thanh Loan & Đắc Ánh (hạn 04/12)')
   })
   it('writes the reminder mail', () => {
     expect(deliverMail(w(), 'photo', '2026-12-04', '2026-12-02', 'Hiếu Trần')).toEqual({

@@ -1,7 +1,7 @@
 // Runs inside Google Apps Script (V8). Bundled into tools/apps-script/Code.gs.
 import { buildEmail } from '../../src/domain/notify'
 import { answersSig } from '../../src/domain/invite'
-import { deadlines, deliverCfg, deliverEvent, deliverMail, reminderFor, tracked, LATE_MAX } from '../../src/domain/deliver'
+import { assignMail, deadlines, deliverCfg, deliverEvent, deliverMail, reminderFor, tracked, LATE_MAX, type DKind } from '../../src/domain/deliver'
 import { addDays, todayVN } from '../../src/domain/vn-date'
 import type { Org, Wedding } from '../../src/domain/types'
 import { entryMail, monthOf, monthTotals, paidMail, reportMail, type PayConfig, type PayEntry, type PayRow } from '../../src/domain/payroll'
@@ -191,6 +191,7 @@ export function guiThu() {
 const GIAO_MARGIN_MS = 2 * 60 * 1000
 const GIAO_RETRY_MS = 60 * 60 * 1000
 const EV = 'giaoEv:'
+const AS = 'giaoAs:'
 const vnHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(d))
 const shortHash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
 
@@ -220,7 +221,8 @@ function kiemTraGiao(props: any) {
     call(`${ORG_DOCS}?updateMask.fieldPaths=deliverSince`, 'patch', { fields: { deliverSince: { stringValue: today } } })
   }
   const cfgSig = [cfg.photoDays, cfg.videoDays, cfg.remindDays].join('/')
-  const resync = !daily && !!props.getProperty('giaoCfg') && props.getProperty('giaoCfg') !== cfgSig
+  // Settings changed, or first run of the assignment mails (tell everyone already assigned): look at the whole window.
+  const resync = !daily && ((!!props.getProperty('giaoCfg') && props.getProperty('giaoCfg') !== cfgSig) || !props.getProperty('giaoAsV1'))
   const mark = props.getProperty('giaoMark')
   const windowFrom = addDays(today, -(Math.max(cfg.photoDays, cfg.videoDays) + LATE_MAX))
   let ws: Wedding[]
@@ -244,6 +246,8 @@ function kiemTraGiao(props: any) {
   const evGet = (key: string): { id: string; sig: string } | null => { const v = props.getProperty(EV + key); return v ? JSON.parse(v) : null }
   const cal = CalendarApp.getDefaultCalendar()
   const seen: Record<string, boolean> = {}
+  // Assignment mails, one per editor per run: editor email -> sets newly given to them.
+  const assigned: Record<string, { name: string; items: { w: Wedding; kind: DKind; due: string; key: string; pid: string }[] }> = {}
   let failed = 0
 
   const syncEvent = (key: string, want: null | { title: string; description: string; date: string; guest: string }) => {
@@ -278,6 +282,11 @@ function kiemTraGiao(props: any) {
       const d = list.find(x => x.kind === kind)
       const open = !!d && tracked(d, today, since)
       const by = kind === 'photo' ? w.photoBy : w.videoBy, ed = emailOf(by)
+      if (!by) props.deleteProperty(AS + key)
+      else if (open && ed && ed !== owner && props.getProperty(AS + key) !== by.id) {
+        const a = assigned[ed] || (assigned[ed] = { name: by.name, items: [] })
+        a.items.push({ w, kind, due: d!.due, key, pid: by.id })
+      }
       try {
         if (daily && open) {
           const r = reminderFor(d!.due, today, cfg.remindDays)
@@ -292,17 +301,26 @@ function kiemTraGiao(props: any) {
       } catch (e) { failed++; Logger.log('Lỗi hạn bàn giao ' + key + ': ' + e) }
     }
   }
+  for (const [to, a] of Object.entries(assigned)) {
+    try {
+      const m = assignMail(a.name, a.items, today, cfg.remindDays)
+      MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+      for (const x of a.items) props.setProperty(AS + x.key, x.pid)
+    } catch (e) { failed++; Logger.log('Lỗi mail giao việc ' + to + ': ' + e) }
+  }
   if (daily || resync) {
     // Events whose wedding left the window (moved, deleted, too late): not wanted any more.
     for (const p of Object.keys(props.getProperties())) if (p.startsWith(EV) && !seen[p.slice(EV.length)])
       try { syncEvent(p.slice(EV.length), null) } catch (e) { failed++; Logger.log('Lỗi xoá lịch ' + p + ': ' + e) }
   }
   if (daily) saveSent()
+  // Done for this settings version / first sweep even if something failed: retries happen per item, never a whole sweep every minute.
+  props.setProperty('giaoCfg', cfgSig)
+  props.setProperty('giaoAsV1', '1')
   if (failed) {
     if (daily) props.setProperty('giaoRetry', String(now.getTime()))
     throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`)
   }
   if (daily) { props.setProperty('giaoDay', today); props.setProperty('giaoRetry', '0') }
-  props.setProperty('giaoCfg', cfgSig)
   props.setProperty('giaoMark', nowIso)
 }

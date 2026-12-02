@@ -294,11 +294,12 @@ describe('hạn bàn giao', () => {
     s.ctx.kiemTraPhieu()
     expect(s.mails.map((m: any) => [m.to, m.subject, m.name])).toEqual([
       ['admin@x.com,hieu@x.com', 'Còn 2 ngày giao ảnh – Thanh Huyền & Văn Thương (hạn 04/12)', 'MThanglee Studio'],
-      ['admin@x.com', 'Hôm nay hạn giao ảnh – Hảo & Vy', 'MThanglee Studio']])
+      ['admin@x.com', 'Hôm nay hạn giao ảnh – Hảo & Vy', 'MThanglee Studio'],
+      ['hieu@x.com', 'Giao việc: chỉnh ảnh – Thanh Huyền & Văn Thương (hạn 04/12)', 'MThanglee Studio']])
     s.ctx.kiemTraPhieu()
-    expect(s.mails).toHaveLength(2)
+    expect(s.mails).toHaveLength(3)
     giao.now = at('2026-12-03'); s.ctx.kiemTraPhieu()
-    expect(s.mails.map((m: any) => m.subject).slice(2)).toEqual(['Trễ 1 ngày giao ảnh – Hảo & Vy'])
+    expect(s.mails.map((m: any) => m.subject).slice(3)).toEqual(['Trễ 1 ngày giao ảnh – Hảo & Vy'])
   })
   it('G3: one event per deadline, guest = assignee; reassigning updates it; delivering deletes it', () => {
     const w = wd('a', { photoBy: { id: 'h', name: 'Hiếu Trần' }, hasVideo: true })
@@ -315,7 +316,7 @@ describe('hạn bàn giao', () => {
     giao.now = at('2026-12-02', '07:13'); s.ctx.kiemTraPhieu()
     expect(evs().map(e => e[0])).toEqual(['Hạn giao video – Thanh Huyền & Văn Thương'])
     expect(s.cal.log.filter((l: string) => l.startsWith('create'))).toHaveLength(2)
-    expect(s.mails).toHaveLength(1)   // minute runs never mail
+    expect(s.mails.filter((m: any) => !m.subject.startsWith('Giao việc'))).toHaveLength(1)   // minute runs never send reminders
   })
   it('G5: a cancelled or hidden wedding loses its event; an unknown one is cleaned up on the next morning', () => {
     const w = wd('a')
@@ -384,6 +385,31 @@ describe('hạn bàn giao', () => {
     giao.org.deliverPhotoDays = 12; giao.now = at('2026-12-02', '07:20'); s.ctx.kiemTraPhieu()
     expect([...s.cal.events.values()].map((e: any) => e.date.toISOString())).toEqual(['2026-12-05T17:00:00.000Z'])
     expect(s.mails).toHaveLength(1)
+  })
+  it('G6: assigning sends the editor one mail at once (also for those already assigned), never twice, again to a new person', () => {
+    const p2 = { ...people, people: [...people.people, { id: 'n', name: 'Nguyên', email: 'nguyen@x.com' }] }
+    const ws: any[] = [
+      wd('a', { hasVideo: true, videoBy: { id: 'n', name: 'Nguyên' }, photoBy: { id: 'h', name: 'Hiếu Trần' } }),
+      wd('b', { bride: 'Hảo', groom: 'Vy', hasVideo: true, videoBy: { id: 'n', name: 'Nguyên' }, photo: { link: '', history: [], deliveredAt: 5 }, photoBy: { id: 'h', name: 'Hiếu Trần' } }),
+    ]
+    const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: ws, now: at('2026-12-02', '20:15') }
+    const s = sandbox([], { props: { giaoDay: '2026-12-02', giaoMark: '2026-12-02T13:00:00Z', giaoCfg: '10/25/2' }, cong: { config: p2, entries: [] }, giao })
+    s.ctx.kiemTraPhieu()   // first run of this version: everyone already assigned is told once
+    const sent = () => s.mails.map((m: any) => [m.to, m.subject])
+    expect(sent()).toEqual([
+      ['hieu@x.com', 'Giao việc: chỉnh ảnh – Thanh Huyền & Văn Thương (hạn 04/12)'],
+      ['nguyen@x.com', 'MThanglee Studio giao việc: 2 bộ cần giao']])
+    expect(s.mails[1].body).toContain('- Dựng video – Hảo & Vy')
+    giao.now = at('2026-12-02', '20:16'); s.ctx.kiemTraPhieu()
+    expect(s.mails).toHaveLength(2)
+    Object.assign(ws[0], { photoBy: { id: 'n', name: 'Nguyên' }, serverAt: '2026-12-02T13:20:00Z' })
+    giao.now = at('2026-12-02', '20:21'); s.ctx.kiemTraPhieu()
+    expect(sent().slice(2)).toEqual([['nguyen@x.com', 'Giao việc: chỉnh ảnh – Thanh Huyền & Văn Thương (hạn 04/12)']])
+    // the owner assigning himself gets no assignment mail
+    Object.assign(ws[1], { bride: 'Hảo2' }); ws.push(wd('c', { bride: 'Tự', groom: 'Làm', photoBy: { id: 'o', name: 'Thắng Lê' }, serverAt: '2026-12-02T13:25:00Z' }))
+    const s2 = sandbox([], { props: { giaoDay: '2026-12-02', giaoMark: '2026-12-02T13:24:00Z', giaoCfg: '10/25/2', giaoAsV1: '1' }, cong: { config: { ...p2, people: [...p2.people, { id: 'o', name: 'Thắng Lê', email: 'ADMIN@x.com' }] }, entries: [] }, giao })
+    giao.now = at('2026-12-02', '20:26'); s2.ctx.kiemTraPhieu()
+    expect(s2.mails).toEqual([])
   })
   it('keeps going when one mail fails, and retries it within the hour without mailing the others twice', () => {
     const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: [wd('a'), wd('b', { bride: 'Hảo', groom: 'Vy', date: '2026-11-22' })], now: at('2026-12-02') }

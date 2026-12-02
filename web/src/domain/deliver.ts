@@ -75,3 +75,16 @@ export function coupleDeliver(w: Wedding, cfg: DeliverCfg, today: string) {
   const urgent = open.length ? Math.min(...open.map(d => d.left)) : null
   return { items, allDone, inList, urgent }
 }
+
+const job = (k: DKind) => k === 'photo' ? 'chỉnh ảnh' : 'dựng video'
+const dm2 = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+/** One mail telling an editor which sets were just given to them. */
+export function assignMail(name: string, items: { w: Wedding; kind: DKind; due: string }[], today: string, remindDays: number): { subject: string; body: string } {
+  const one = items.length === 1 ? items[0] : null
+  return {
+    subject: one ? `Giao việc: ${job(one.kind)} – ${coupleName(one.w)} (hạn ${dm2(one.due)})` : `MThanglee Studio giao việc: ${items.length} bộ cần giao`,
+    body: [`Chào ${name},`, '', 'MThanglee Studio vừa giao cho bạn:',
+      ...items.map(x => { const j = job(x.kind); return `- ${j[0].toUpperCase() + j.slice(1)} – ${coupleName(x.w)} (${x.w.kind} ${dmy(x.w.date)}): hạn ${dm2(x.due)}, ${leftText({ left: dayGap(today, x.due) })}` }),
+      '', `Sổ Tay sẽ gửi mail nhắc bạn trước hạn ${remindDays} ngày, đúng ngày hạn và mỗi sáng nếu trễ.`, `Mở Sổ Tay: ${APP}`, '', 'MThanglee Studio'].join('\n'),
+  }
+}

@@ -295,6 +295,14 @@ var SoTay = (function(exports) {
 		const left = dayGap(today, due);
 		return left === remindDays ? "before" : left === 0 ? "today" : left < 0 ? "late" : null;
 	}
+	const p2 = (n) => String(n).padStart(2, "0");
+	const leftText = (d) => {
+		if (d.delivered) {
+			const t = new Date(d.delivered);
+			return `Đã giao ${p2(t.getDate())}/${p2(t.getMonth() + 1)}`;
+		}
+		return d.left > 0 ? `còn ${d.left} ngày` : d.left === 0 ? "hạn hôm nay" : `trễ ${-d.left} ngày`;
+	};
 	const what = (k) => k === "photo" ? "ảnh" : "video";
 	const whoLabel = (k) => k === "photo" ? "Người chỉnh ảnh" : "Người dựng video";
 	/** Internal reminder to the owner and the assigned editor. */
@@ -325,6 +333,29 @@ var SoTay = (function(exports) {
 		description: `Lễ ${w.kind} ${dmy(w.date)} · Mở Sổ Tay: ${APP}`,
 		date: due
 	});
+	const job = (k) => k === "photo" ? "chỉnh ảnh" : "dựng video";
+	const dm2 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+	/** One mail telling an editor which sets were just given to them. */
+	function assignMail(name, items, today, remindDays) {
+		const one = items.length === 1 ? items[0] : null;
+		return {
+			subject: one ? `Giao việc: ${job(one.kind)} – ${coupleName(one.w)} (hạn ${dm2(one.due)})` : `MThanglee Studio giao việc: ${items.length} bộ cần giao`,
+			body: [
+				`Chào ${name},`,
+				"",
+				"MThanglee Studio vừa giao cho bạn:",
+				...items.map((x) => {
+					const j = job(x.kind);
+					return `- ${j[0].toUpperCase() + j.slice(1)} – ${coupleName(x.w)} (${x.w.kind} ${dmy(x.w.date)}): hạn ${dm2(x.due)}, ${leftText({ left: dayGap(today, x.due) })}`;
+				}),
+				"",
+				`Sổ Tay sẽ gửi mail nhắc bạn trước hạn ${remindDays} ngày, đúng ngày hạn và mỗi sáng nếu trễ.`,
+				`Mở Sổ Tay: ${APP}`,
+				"",
+				"MThanglee Studio"
+			].join("\n")
+		};
+	}
 	[
 		["Chỉnh sửa ảnh đính hôn phóng sự – 2 máy", 4e5],
 		["Chỉnh sửa ảnh đính hôn truyền thống", 25e4],
@@ -674,6 +705,7 @@ var SoTay = (function(exports) {
 	const GIAO_MARGIN_MS = 12e4;
 	const GIAO_RETRY_MS = 36e5;
 	const EV = "giaoEv:";
+	const AS = "giaoAs:";
 	const vnHour = (d) => Number(new Intl.DateTimeFormat("en-GB", {
 		timeZone: "Asia/Ho_Chi_Minh",
 		hour: "2-digit",
@@ -719,7 +751,7 @@ var SoTay = (function(exports) {
 			cfg.videoDays,
 			cfg.remindDays
 		].join("/");
-		const resync = !daily && !!props.getProperty("giaoCfg") && props.getProperty("giaoCfg") !== cfgSig;
+		const resync = !daily && (!!props.getProperty("giaoCfg") && props.getProperty("giaoCfg") !== cfgSig || !props.getProperty("giaoAsV1"));
 		const mark = props.getProperty("giaoMark");
 		const windowFrom = addDays(today, -(Math.max(cfg.photoDays, cfg.videoDays) + 30));
 		let ws;
@@ -751,6 +783,7 @@ var SoTay = (function(exports) {
 		};
 		const cal = CalendarApp.getDefaultCalendar();
 		const seen = {};
+		const assigned = {};
 		let failed = 0;
 		const syncEvent = (key, want) => {
 			const cur = evGet(key);
@@ -804,6 +837,17 @@ var SoTay = (function(exports) {
 				const d = list.find((x) => x.kind === kind);
 				const open = !!d && tracked(d, today, since);
 				const by = kind === "photo" ? w.photoBy : w.videoBy, ed = emailOf(by);
+				if (!by) props.deleteProperty(AS + key);
+				else if (open && ed && ed !== owner && props.getProperty(AS + key) !== by.id) (assigned[ed] || (assigned[ed] = {
+					name: by.name,
+					items: []
+				})).items.push({
+					w,
+					kind,
+					due: d.due,
+					key,
+					pid: by.id
+				});
 				try {
 					if (daily && open) {
 						if (reminderFor(d.due, today, cfg.remindDays) && sent[key] !== today) {
@@ -829,6 +873,19 @@ var SoTay = (function(exports) {
 				}
 			}
 		}
+		for (const [to, a] of Object.entries(assigned)) try {
+			const m = assignMail(a.name, a.items, today, cfg.remindDays);
+			MailApp.sendEmail({
+				to,
+				subject: m.subject,
+				body: m.body,
+				name: "MThanglee Studio"
+			});
+			for (const x of a.items) props.setProperty(AS + x.key, x.pid);
+		} catch (e) {
+			failed++;
+			Logger.log("Lỗi mail giao việc " + to + ": " + e);
+		}
 		if (daily || resync) {
 			for (const p of Object.keys(props.getProperties())) if (p.startsWith(EV) && !seen[p.slice(7)]) try {
 				syncEvent(p.slice(7), null);
@@ -838,6 +895,8 @@ var SoTay = (function(exports) {
 			}
 		}
 		if (daily) saveSent();
+		props.setProperty("giaoCfg", cfgSig);
+		props.setProperty("giaoAsV1", "1");
 		if (failed) {
 			if (daily) props.setProperty("giaoRetry", String(now.getTime()));
 			throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`);
@@ -846,7 +905,6 @@ var SoTay = (function(exports) {
 			props.setProperty("giaoDay", today);
 			props.setProperty("giaoRetry", "0");
 		}
-		props.setProperty("giaoCfg", cfgSig);
 		props.setProperty("giaoMark", nowIso);
 	}
 	exports.caiDat = caiDat;
