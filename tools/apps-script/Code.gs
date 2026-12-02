@@ -282,6 +282,15 @@ var SoTay = (function(exports) {
 		for (const r of rows.values()) r.entries.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 		return [...rows.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"));
 	}
+	/** Whether the month was marked paid for this person, and how many sets were logged after that. */
+	function paidState(row, month, cfg) {
+		const at = cfg.paid?.[month]?.[row.personId];
+		return at ? {
+			paid: true,
+			at,
+			after: row.entries.filter((x) => x.createdAt > at).length
+		} : { paid: false };
+	}
 	const MAIL_END = "MThanglee Studio";
 	const lineOf = (x) => `- ${ddmm(x.date)} ${x.item}${x.weddingName ? ` (${x.weddingName})` : ""}: ${money(x.price)}`;
 	const monthLabel = (month) => {
@@ -318,6 +327,30 @@ var SoTay = (function(exports) {
 				...row.entries.map(lineOf),
 				"",
 				"Cảm ơn bạn nhiều!",
+				MAIL_END
+			].join("\n")
+		};
+	}
+	const dayMonth = (t) => {
+		const d = new Date(t);
+		return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+	};
+	/** Mail with the month's statement, sent when the owner presses "Gửi báo cáo". */
+	function reportMail(row, month, cfg) {
+		const ps = paidState(row, month, cfg);
+		const status = !ps.paid ? "chưa thanh toán" : `đã thanh toán ${dayMonth(ps.at)}${ps.after ? `, ${ps.after} bộ ghi sau chưa thanh toán` : ""}`;
+		return {
+			subject: `Báo cáo công tháng ${monthLabel(month)} – ${money(row.total)}`,
+			body: [
+				`Chào ${row.name},`,
+				"",
+				`MThanglee Studio gửi bạn bảng công tháng ${monthLabel(month)}: ${row.count} bộ – ${money(row.total)} (${status}).`,
+				"",
+				"Chi tiết:",
+				...row.entries.map(lineOf),
+				"",
+				"Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.",
+				"",
 				MAIL_END
 			].join("\n")
 		};
@@ -424,7 +457,8 @@ var SoTay = (function(exports) {
 	const CONG_MARGIN_MS = 18e5;
 	/** How long sent marks are kept; must be longer than the query margin. */
 	const CONG_KEEP_MS = 1728e5;
-	/** Chấm công: mail the editor when a set is logged for them (from the first run on) and when their month is marked paid. */
+	/** Chấm công: mail the editor when a set is logged for them (from the first run on), when their month is marked paid,
+	*  and when the owner presses "Gửi báo cáo". */
 	function kiemTraCong(props) {
 		const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, "get", void 0, true);
 		if (!cfgDoc) return;
@@ -445,6 +479,8 @@ var SoTay = (function(exports) {
 		const paidSent = JSON.parse(props.getProperty("congPaidSent") || "{}");
 		const saveSent = () => props.setProperty("congSent", JSON.stringify(sent));
 		const savePaid = () => props.setProperty("congPaidSent", JSON.stringify(paidSent));
+		const reportSent = JSON.parse(props.getProperty("congReportSent") || "{}");
+		const saveReport = () => props.setProperty("congReportSent", JSON.stringify(reportSent));
 		let failed = 0;
 		for (const x of fresh.sort((a, b) => a.createdAt - b.createdAt)) {
 			if (!(x.createdAt > since) || sent[x.id]) continue;
@@ -468,34 +504,39 @@ var SoTay = (function(exports) {
 				Logger.log("Lỗi khi gửi mail chấm công: " + e);
 			}
 		}
-		for (const [month, byPerson] of Object.entries(cfg.paid || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
-			const key = `${month}:${pid}`;
-			if (!at || paidSent[key] === at || !(at > since)) continue;
-			try {
-				const to = emailOf(pid);
-				const row = to ? monthTotals(monthEntries(month), month, cfg).find((r) => r.personId === pid) : void 0;
-				if (to && row) {
-					const m = paidMail(row, month);
-					MailApp.sendEmail({
-						to,
-						subject: m.subject,
-						body: m.body,
-						name: "MThanglee Studio"
-					});
+		const monthMails = (reqs, done, save, mail, what) => {
+			for (const [month, byPerson] of Object.entries(reqs || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
+				const key = `${month}:${pid}`;
+				if (!at || done[key] === at || !(at > since)) continue;
+				try {
+					const to = emailOf(pid);
+					const row = to ? monthTotals(monthEntries(month), month, cfg).find((r) => r.personId === pid) : void 0;
+					if (to && row) {
+						const m = mail(row, month);
+						MailApp.sendEmail({
+							to,
+							subject: m.subject,
+							body: m.body,
+							name: "MThanglee Studio"
+						});
+					}
+					done[key] = at;
+					save();
+				} catch (e) {
+					failed++;
+					Logger.log(`Lỗi khi gửi mail ${what}: ` + e);
 				}
-				paidSent[key] = at;
-				savePaid();
-			} catch (e) {
-				failed++;
-				Logger.log("Lỗi khi gửi mail đã thanh toán: " + e);
 			}
-		}
+		};
+		monthMails(cfg.paid, paidSent, savePaid, paidMail, "đã thanh toán");
+		monthMails(cfg.report, reportSent, saveReport, (row, month) => reportMail(row, month, cfg), "báo cáo");
 		const keepFrom = now - CONG_KEEP_MS;
 		props.setProperty("congSince", String(Math.max(since, keepFrom)));
 		for (const [k, t] of Object.entries(sent)) if (t < keepFrom) delete sent[k];
-		for (const [k, t] of Object.entries(paidSent)) if (t < keepFrom) delete paidSent[k];
+		for (const list of [paidSent, reportSent]) for (const [k, t] of Object.entries(list)) if (t < keepFrom) delete list[k];
 		saveSent();
 		savePaid();
+		saveReport();
 		props.setProperty("congMark", String(now));
 		if (failed) throw new Error(`Có ${failed} mail chấm công chưa gửi được, lần sau sẽ thử lại`);
 	}
