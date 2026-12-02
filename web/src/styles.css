@@ -90,7 +90,7 @@ input, textarea { caret-color: var(--accent); }
 .sub { font-size: var(--fs-sm); color: var(--muted); }
 .count { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; text-align: right; }
 .count.soon { color: var(--ink); font-weight: 700; }
-.count.soon::before { content: '● '; font-size: .7em; vertical-align: .15em; }
+.count.soon::before { content: '● '; content: '● ' / ''; font-size: .7em; vertical-align: .15em; }
 .count.today { color: var(--ink); font-weight: 700; }
 
 .tag { display: inline-block; font-size: var(--fs-xs); font-weight: 600; padding: 0 var(--sp-2); border-radius: var(--r-pill); border: 1px solid currentColor; color: var(--ink); }
@@ -267,7 +267,7 @@ input.search { border-radius: var(--r-pill); padding-left: 18px; }
 .wrow .pill, .wrow .txt { font: 600 var(--fs-sm) var(--body); white-space: nowrap; color: var(--ink); }
 /* ≤ 7 days (and due soon below): a small dot and heavier weight, not an underline (that reads as a link). */
 .wrow.soon .pill, .wrow .pill.due, .deliver .due { font-weight: 800; }
-.wrow.soon .pill::before, .wrow .pill.due::before, .deliver .due::before { content: '● '; font-size: .7em; vertical-align: .15em; }
+.wrow.soon .pill::before, .wrow .pill.due::before, .deliver .due::before { content: '● '; content: '● ' / ''; font-size: .7em; vertical-align: .15em; }
 .wrow.off { opacity: .6; }
 .page h2.late-h { color: var(--late); }
 /* Profile sheet header: kicker kind, caps names, date line. */

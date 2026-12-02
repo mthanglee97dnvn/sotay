@@ -228,13 +228,13 @@ function DeliverGroups() {
 function DeliverRow({ w, c }: { w: Wedding; c: DRow['c'] }) {
   const open = () => (openWedding.value = { id: w.id })
   const r = deliverSettings.value.remindDays
-  const lines = <span class="dlines">{c.items.map(d => d.delivered
+  const lines = <span class="dlines" id={'dl-' + w.id}>{c.items.map(d => d.delivered
     ? <span class="pill done">{d.kind === 'photo' ? 'Ảnh' : 'Video'} · đã giao</span>
     : <span class={'pill' + (d.left < 0 ? ' late' : d.left <= r ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>)}</span>
   // The final "Đã giao" appears once every item is ticked in the profile; until then the lines say what is left.
   if (!canEdit()) return <WeddingRow w={w} right={lines} />
   return <div class={'item wrow has-consult' + (w.cancelled ? ' off' : '')}>
-    <button class="wopen" onClick={open}><RowBody w={w} /></button>
+    <button class="wopen" onClick={open} aria-describedby={'dl-' + w.id}><RowBody w={w} /></button>
     <span class="wside">
       {c.allDone
         ? <button class="consult" aria-label={`Đánh dấu đã giao cho ${coupleName(w)}`} onClick={() => {

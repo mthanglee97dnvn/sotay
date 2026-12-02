@@ -64,9 +64,9 @@ with sync_playwright() as p:
     def sibling():
         pg.get_by_text('Ngọc Ánh & Hoàng Phúc').first.click()
         pg.get_by_role('button', name='Thêm lễ khác cho cặp này').click()
-        expect(pg.get_by_label('Tên cô dâu *')).to_have_value('Ngọc Ánh')
+        expect(pg.get_by_label('Tên cô dâu')).to_have_value('Ngọc Ánh')
         pg.get_by_label('Loại lễ').select_option('Cưới')
-        pg.get_by_label('Ngày tổ chức *').fill(d(30))
+        pg.get_by_label('Ngày tổ chức').fill(d(30))
         pg.get_by_role('button', name='Lưu').click()
         expect(pg.get_by_text('Lễ khác của cặp này')).to_be_visible()
         expect(pg.locator('.sheet .list .item')).to_have_count(1)  # the đính hôn shows under the new cưới
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     check('viewer has no + button', lambda: (expect(v.get_by_role('button', name='Cần hẹn tư vấn')).to_be_visible(), expect(v.locator('.fab')).to_have_count(0)))
     def viewer_ro():
         v.get_by_text('Ngọc Ánh & Hoàng Phúc').first.click()
-        expect(v.get_by_label('Tên cô dâu *')).to_be_disabled()
+        expect(v.get_by_label('Tên cô dâu')).to_be_disabled()
         expect(v.get_by_role('button', name='Lưu')).to_have_count(0)
     check('viewer profile is read-only', viewer_ro)
 
@@ -126,7 +126,7 @@ with sync_playwright() as p:
         expect(f.get_by_label('Giờ cô dâu cần makeup xong')).to_have_value('15:30')
         f.get_by_label('Giờ đón khách tại nhà hàng').fill('11:00')
         expect(f.get_by_label('Giờ cô dâu cần makeup xong')).to_have_value('09:30')
-        for lab, val in [('Tên cô dâu *', 'Mỹ Linh'), ('Tên chú rể *', 'Đức Anh'), ('Số điện thoại chú rể *', '0905'), ('Ngày tổ chức *', '2027-02-15'), ('Địa chỉ nhà hàng *', 'Sảnh Ruby')]:
+        for lab, val in [('Tên cô dâu', 'Mỹ Linh'), ('Tên chú rể', 'Đức Anh'), ('Số điện thoại chú rể', '0905'), ('Ngày tổ chức', '2027-02-15'), ('Địa chỉ nhà hàng', 'Sảnh Ruby')]:
             f.get_by_label(lab).fill(val)
         f.get_by_role('button', name='Gửi cho mình').click()
         expect(f.get_by_role('heading', name='Đã gửi, cảm ơn hai bạn!')).to_be_visible()
@@ -147,7 +147,7 @@ with sync_playwright() as p:
         g = page(None, path='form.html#APPLIEDtokenAPPLIEDtokenAPPLIE')
         expect(g.get_by_text('Mình đã nhận thông tin')).to_be_visible()
         g.get_by_role('button', name='Sửa hoặc bổ sung thông tin').click()
-        expect(g.get_by_label('Tên cô dâu *')).to_have_value('Ánh')
+        expect(g.get_by_label('Tên cô dâu')).to_have_value('Ánh')
         g.get_by_label('Giờ nhà trai có mặt tại nhà gái & trình lễ').fill('08:00')
         g.get_by_role('button', name='Gửi cho mình').click()
         expect(g.get_by_role('heading', name='Đã gửi, cảm ơn hai bạn!')).to_be_visible()
@@ -184,7 +184,7 @@ with sync_playwright() as p:
         expect(g.get_by_label('Giờ ekip có mặt ở nhà trai')).to_have_value('06:00')
         expect(g.get_by_role('note').filter(has_text='Vì sao ekip có mặt ở nhà trai')).to_contain_text('Vì sao ekip có mặt ở nhà trai lúc 06:00?')
         expect(g.get_by_label('Giờ ekip có mặt ở nhà trai')).to_be_disabled()
-        for lab, val in [('Tên cô dâu *', 'Linh'), ('Tên chú rể *', 'Thắng'), ('Số điện thoại chú rể *', '0766552110'), ('Ngày tổ chức *', '2027-02-15'), ('Địa chỉ nhà trai *', '248/12 Nguyễn Phước Nguyên')]:
+        for lab, val in [('Tên cô dâu', 'Linh'), ('Tên chú rể', 'Thắng'), ('Số điện thoại chú rể', '0766552110'), ('Ngày tổ chức', '2027-02-15'), ('Địa chỉ nhà trai', '248/12 Nguyễn Phước Nguyên')]:
             g.get_by_label(lab).fill(val)
         g.get_by_role('button', name='Gửi cho mình').click()
         expect(g.get_by_role('heading', name='Đã gửi, cảm ơn hai bạn!')).to_be_visible()
@@ -205,7 +205,7 @@ with sync_playwright() as p:
         g = b.new_page(viewport={'width': 430, 'height': 932}, is_mobile=True, has_touch=True)
         g.add_init_script(f"window.__SEED={json.dumps(SEED)}")
         g.goto(BASE + 'form.html#OPENtokenOPENtokenOPENtoken12345')
-        expect(g.get_by_label('Ngày tổ chức *')).to_be_visible()
+        expect(g.get_by_label('Ngày tổ chức')).to_be_visible()
         card = g.locator('form.card').bounding_box()
         boxes = [g.locator(sel).nth(i).bounding_box() for sel in ['form input, form select, form textarea'] for i in range(g.locator(sel).count())]
         xs = {round(bx['x']) for bx in boxes}
@@ -241,7 +241,7 @@ with sync_playwright() as p:
     check('admin: calendar bookings become profiles once', cal_sync)
     def cal_readonly():
         a.get_by_text('Bảo Duyên & Xuân Bách').first.click()
-        expect(a.get_by_label('Tên cô dâu *')).to_be_disabled()
+        expect(a.get_by_label('Tên cô dâu')).to_be_disabled()
         expect(a.get_by_text('Sửa trên Framevis / Google Lịch').first).to_be_visible()
         expect(a.get_by_text('Ghi chú trên lịch')).to_be_visible()
         expect(a.get_by_text('Phụ kiện: hoa cầm tay', exact=False)).to_be_visible()
@@ -551,7 +551,7 @@ with sync_playwright() as p:
     def form_prefilled():
         g = form_variants({'status': 'applied', 'answers': {'note': 'Mang hoa'}, 'prefill': {'kind': 'Cưới', 'bride': 'Ngân', 'addrRest': 'Sảnh A', 'tRuoc': '09:30'}})
         g.get_by_role('button', name='Sửa hoặc bổ sung thông tin').click()
-        expect(g.get_by_label('Tên cô dâu *')).to_have_value('Ngân')
+        expect(g.get_by_label('Tên cô dâu')).to_have_value('Ngân')
         expect(g.get_by_label('Địa chỉ nhà hàng')).to_have_value('Sảnh A')
         expect(g.get_by_label('Giờ rước dâu')).to_have_value('09:30')
         expect(g.locator('textarea').first).to_have_value('Mang hoa')
@@ -559,14 +559,14 @@ with sync_playwright() as p:
     def form_pending():
         g = form_variants({'status': 'submitted', 'submittedAt': 5, 'answers': {'bride': 'Ngân Hà'}, 'prefill': {'kind': 'Cưới', 'bride': 'Ngân'}})
         g.get_by_role('button', name='Sửa hoặc bổ sung thông tin').click()
-        expect(g.get_by_label('Tên cô dâu *')).to_have_value('Ngân Hà')
+        expect(g.get_by_label('Tên cô dâu')).to_have_value('Ngân Hà')
     check('form keeps the client\'s pending answers over the prefill', form_pending)
     def form_sends_base():
         pre = {'kind': 'Cưới', 'bride': 'Ngân', 'groom': 'Huy', 'date': '2027-01-10'}
         g = form_variants({'status': 'open', 'answers': {}, 'prefill': pre})
-        expect(g.get_by_label('Tên cô dâu *')).to_have_value('Ngân')
-        g.get_by_label('Số điện thoại chú rể *').fill('0905123456')
-        g.get_by_label('Địa chỉ nhà trai *').fill('12 Lê Lợi')
+        expect(g.get_by_label('Tên cô dâu')).to_have_value('Ngân')
+        g.get_by_label('Số điện thoại chú rể').fill('0905123456')
+        g.get_by_label('Địa chỉ nhà trai').fill('12 Lê Lợi')
         g.get_by_role('button', name='Gửi cho mình').click()
         expect(g.get_by_role('heading', name='Đã gửi, cảm ơn hai bạn!')).to_be_visible()
         inv = g.evaluate("() => window.__store.get('invites/PREFtokenPREFtokenPREFtoken12345')")
@@ -577,10 +577,10 @@ with sync_playwright() as p:
         g = form_variants({'status': 'submitted', 'submittedAt': 5, 'answers': {'bride': 'Lan', 'groom': 'Huy', 'note': 'Mang hoa'}, 'base': {'kind': 'Cưới', 'bride': 'Lan'},
                            'prefill': {'kind': 'Cưới', 'bride': 'Lan Anh'}})
         g.get_by_role('button', name='Sửa hoặc bổ sung thông tin').click()
-        expect(g.get_by_label('Tên cô dâu *')).to_have_value('Lan Anh')   # owner's newer edit
-        expect(g.get_by_label('Tên chú rể *')).to_have_value('Huy')       # client's own pending change
+        expect(g.get_by_label('Tên cô dâu')).to_have_value('Lan Anh')   # owner's newer edit
+        expect(g.get_by_label('Tên chú rể')).to_have_value('Huy')       # client's own pending change
         expect(g.locator('textarea').first).to_have_value('Mang hoa')
-        g.get_by_label('Số điện thoại chú rể *').fill('0905'); g.get_by_label('Ngày tổ chức *').fill('2027-01-10'); g.get_by_label('Địa chỉ nhà trai *').fill('12 Lê Lợi')
+        g.get_by_label('Số điện thoại chú rể').fill('0905'); g.get_by_label('Ngày tổ chức').fill('2027-01-10'); g.get_by_label('Địa chỉ nhà trai').fill('12 Lê Lợi')
         g.get_by_role('button', name='Gửi cho mình').click()
         expect(g.get_by_role('heading', name='Đã gửi, cảm ơn hai bạn!')).to_be_visible()
         inv = g.evaluate("() => window.__store.get('invites/PREFtokenPREFtokenPREFtoken12345')")
@@ -880,7 +880,7 @@ with sync_playwright() as p:
     def link_uses_saved_profile():
         g = page('admin@test.vn')
         g.get_by_text('Nguyễn Thị Thanh Hương', exact=False).first.click()
-        g.get_by_label('Tên cô dâu *').fill('CHUA LUU')
+        g.get_by_label('Tên cô dâu').fill('CHUA LUU')
         g.get_by_role('button', name='Gửi phiếu cho khách điền').click()
         g.get_by_role('button', name='Chép link và tin nhắn').click()
         tok = re.search(r'form\.html#(\w+)', g.locator('.sheet').last.locator('textarea').input_value()).group(1)
