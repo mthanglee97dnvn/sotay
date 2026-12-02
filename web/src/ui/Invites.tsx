@@ -3,13 +3,14 @@ import { sendForm } from './sendForm'
 import { newInvites } from '../data/invites'
 import { applyInvite, createInvite, linkForWedding } from '../data/invite-actions'
 import { weddings } from '../data/weddings'
-import { fieldsFor } from '../domain/ceremony'
 import { coupleName, KINDS, type Kind } from '../domain/types'
-import { dmy } from '../domain/vn-date'
+import { dateLong } from '../domain/vn-date'
 import { Sheet } from './Shell'
 import { openInvites, openWedding, copyText } from './sheets'
 import { toast } from './toast'
-import { ICopy } from './icons'
+import { ICopy, IPin } from './icons'
+import type { Invite } from '../domain/types'
+import type { ComponentChildren } from 'preact'
 
 export function InvitesSheet() {
   const list = newInvites.value
@@ -17,19 +18,10 @@ export function InvitesSheet() {
     {!list.length && <p class="empty"><b>Không còn phiếu mới</b>Phiếu khách gửi sẽ hiện ở đây.</p>}
     <div class="stack">{list.map(inv => {
       const w = weddings.value.find(x => x.id === inv.weddingId)
-      const labels = fieldsFor((inv.answers.kind as Kind) || inv.kind).filter(f => f.k)
-      return <div class="card stack">
-        <div><b>{coupleName({ bride: inv.answers.bride || w?.bride || '', groom: inv.answers.groom || w?.groom || '' })}</b>
-          <div class="sub">{inv.appliedAt ? 'Khách bổ sung · ' : ''}{inv.answers.kind || inv.kind} {inv.answers.date ? dmy(inv.answers.date) : ''}</div></div>
-        <dl class="small kv">
-          {labels.filter(f => inv.answers[f.k!]).map(f => <><dt class="muted">{f.l}</dt><dd class="m0">{f.k === 'date' ? dmy(inv.answers[f.k!]) : inv.answers[f.k!]}</dd></>)}
-          {inv.answers.note && <><dt class="muted">Ghi chú</dt><dd class="m0">{inv.answers.note}</dd></>}
-        </dl>
-        <div class="row">
-          <button class="btn primary sm" onClick={() => applyInvite(inv).then(ok => ok && toast('Đã đưa vào hồ sơ'))}>Đưa vào hồ sơ</button>
-          {w && <button class="btn sm" onClick={() => { openInvites.value = false; openWedding.value = { id: w.id } }}>Xem hồ sơ</button>}
-        </div>
-      </div>
+      return <InviteCard key={inv.token} inv={inv} w={w} actions={<div class="row">
+        <button class="btn primary sm" onClick={() => applyInvite(inv).then(ok => ok && toast('Đã đưa vào hồ sơ'))}>Đưa vào hồ sơ</button>
+        {w && <button class="btn sm" onClick={() => { openInvites.value = false; openWedding.value = { id: w.id } }}>Xem hồ sơ</button>}
+      </div>} />
     })}</div>
   </Sheet>
 }
@@ -57,4 +49,37 @@ export function SendFormSheet() {
       </>}
     </div>
   </Sheet>
+}
+
+// One submitted form: couple and date on top, bride's side | groom's side, venue, then the times as chips.
+const TIMES = ['tMakeup', 'tDepart', 'tArrive', 'tRuoc', 'tWelcome', 'tParty'] as const
+const TIME_LABEL: Record<(typeof TIMES)[number], string> = {
+  tMakeup: 'Makeup', tDepart: 'Nhà trai xuất phát', tArrive: 'Trình lễ ở nhà gái', tRuoc: 'Rước dâu', tWelcome: 'Đón khách', tParty: 'Đãi tiệc',
+}
+const Tel = ({ n }: { n: string }) => <a class="inv-tel" href={'tel:' + n.replace(/\s/g, '')}>{n}</a>
+function InviteCard({ inv, w, actions }: { inv: Invite; w?: { bride: string; groom: string }; actions: ComponentChildren }) {
+  const a = inv.answers, kind = a.kind || inv.kind
+  const bride = a.bride || w?.bride || '', groom = a.groom || w?.groom || ''
+  const times = TIMES.filter(k => a[k]).sort((x, y) => a[x]!.localeCompare(a[y]!))
+  const side = (title: string, name: string, phone?: string, addr?: string) => <div class="inv-side">
+    <div class="inv-k">{title}</div>
+    <div class="inv-v b">{name || '—'}</div>
+    {phone && <Tel n={phone} />}
+    {addr && <div class="inv-addr"><IPin size={15} />{addr}</div>}
+  </div>
+  const party = kind === 'Tiệc báo hỷ'
+  return <article class="card inv">
+    <header class="inv-head">
+      <div class="inv-names">{coupleName({ bride, groom })}</div>
+      <div class="inv-when">{inv.appliedAt && <span class="tag">Khách bổ sung</span>}<span class="tag">{kind}</span>{a.date && <span>{dateLong(a.date)}</span>}</div>
+    </header>
+    <div class="inv-two">
+      {side(party ? 'Cô dâu' : 'Cô dâu · nhà gái', bride, a.phoneBride, a.addrBride)}
+      {side(party ? 'Chú rể' : 'Chú rể · nhà trai', groom, a.phoneGroom, a.addrGroom)}
+    </div>
+    {a.addrRest && <div class="inv-block"><div class="inv-k">Nhà hàng</div><div class="inv-addr"><IPin size={15} />{a.addrRest}</div></div>}
+    {!!times.length && <div class="inv-times">{times.map(k => <span class="inv-time"><b>{a[k]}</b>{TIME_LABEL[k]}</span>)}</div>}
+    {a.note && <div class="inv-block"><div class="inv-k">Ghi chú</div><div class="inv-v">{a.note}</div></div>}
+    {actions}
+  </article>
 }

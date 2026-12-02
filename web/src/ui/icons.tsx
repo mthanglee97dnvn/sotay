@@ -20,3 +20,4 @@ export const ISun = P('M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2M12 20v2M4.9 4.
 export const IWallet = P('M3 7.5A2.5 2.5 0 0 1 5.5 5H18v3M3 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7.5A2.5 2.5 0 0 0 5.5 10H20a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3.5a2 2 0 0 1 0-4H20')
 export const ITag = P('M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01')
 export const IMoon = P('M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z')
+export const IPin = P('M12 21s-6-5.7-6-11a6 6 0 1 1 12 0c0 5.3-6 11-6 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z')
