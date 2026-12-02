@@ -41,14 +41,15 @@ const what = (k: DKind) => k === 'photo' ? 'ảnh' : 'video'
 export const whoLabel = (k: DKind) => k === 'photo' ? 'Người chỉnh ảnh' : 'Người dựng video'
 
 /** Internal reminder to the owner and the assigned editor. */
-export function deliverMail(w: Wedding, kind: DKind, due: string, today: string, assignee?: string): { subject: string; body: string } {
+/** `greet`: whom the mail greets; '' when the assignee doesn't receive it (then it greets the owner). */
+export function deliverMail(w: Wedding, kind: DKind, due: string, today: string, assignee?: string, greet = assignee): { subject: string; body: string } {
   const name = coupleName(w), left = dayGap(today, due), k = what(kind)
   const subject = left > 0 ? `Còn ${left} ngày giao ${k} – ${name} (hạn ${due.slice(8, 10)}/${due.slice(5, 7)})`
     : left === 0 ? `Hôm nay hạn giao ${k} – ${name}` : `Trễ ${-left} ngày giao ${k} – ${name}`
   const lead = left > 0 ? `Còn ${left} ngày tới hạn giao ${k} cho ${name}.` : left === 0 ? `Hôm nay là hạn giao ${k} cho ${name}.` : `Đã trễ ${-left} ngày so với hạn giao ${k} cho ${name}.`
   return {
     subject,
-    body: [`Chào ${assignee || 'anh'},`, '', lead, `- Lễ: ${w.kind}, ${dateLong(w.date)}`, `- Hạn giao ${k}: ${dateLong(due)}`, `- ${whoLabel(kind)}: ${assignee || 'chưa chia'}`, '',
+    body: [`Chào ${greet || 'anh'},`, '', lead, `- Lễ: ${w.kind}, ${dateLong(w.date)}`, `- Hạn giao ${k}: ${dateLong(due)}`, `- ${whoLabel(kind)}: ${assignee || 'chưa chia'}`, '',
       'Giao xong nhớ báo để MThanglee Studio đánh dấu "Đã giao" trên Sổ Tay nhé.', `Mở Sổ Tay: ${APP}`, '', 'MThanglee Studio'].join('\n'),
   }
 }

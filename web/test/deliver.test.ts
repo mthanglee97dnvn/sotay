@@ -51,6 +51,8 @@ MThanglee Studio` })
     expect(late.body).toContain('Đã trễ 3 ngày so với hạn giao ảnh cho Thanh Huyền & Văn Thương.')
     expect(late.body).toContain('- Người chỉnh ảnh: chưa chia')
     expect(deliverMail(w(), 'video', '2026-12-19', '2026-12-19').body).toContain('- Người dựng video: chưa chia')
+    const noMail = deliverMail(w(), 'photo', '2026-12-04', '2026-12-04', 'Tân Tân', '').body
+    expect(noMail).toContain('Chào anh,'); expect(noMail).toContain('- Người chỉnh ảnh: Tân Tân')
   })
   it('describes the calendar event', () => {
     expect(deliverEvent(w(), 'video', '2026-12-19')).toEqual({ title: 'Hạn giao video – Thanh Huyền & Văn Thương', description: 'Lễ Cưới 24/11/2026 · Mở Sổ Tay: https://sotay.mthangleestudio.com/', date: '2026-12-19' })

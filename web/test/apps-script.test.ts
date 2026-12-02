@@ -11,7 +11,7 @@ beforeAll(() => {
 })
 
 const sv = (s: string) => ({ stringValue: s })
-const enc = (v: any): any => typeof v === 'string' ? sv(v) : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } } : { nullValue: null }
+const enc = (v: any): any => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'string' ? sv(v) : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } } : { nullValue: null }
 const inviteDoc = (id: string, answers: Record<string, string> | null, extra: Record<string, unknown> = {}) => ({
   document: {
     name: `projects/sotay-mthanglee/databases/(default)/documents/invites/${id}`,
@@ -23,13 +23,26 @@ const inviteDoc = (id: string, answers: Record<string, string> | null, extra: Re
   },
 })
 
-function sandbox(docs: unknown[], opts: { mailThrows?: boolean; mailThrowsOn?: number; queryStatus?: number; locked?: boolean; props?: Record<string, string>; cong?: { config: any; entries: any[] }; patchStatus?: number } = {}) {
+function sandbox(docs: unknown[], opts: { mailThrows?: boolean; mailThrowsOn?: number; queryStatus?: number; locked?: boolean; props?: Record<string, string>; cong?: { config: any; entries: any[] }; patchStatus?: number; giao?: { org: any; weddings: any[]; now: number } } = {}) {
   let reads = 0, mailCalls = 0
   const mails: { subject: string }[] = [], patches: { url: string; body: any }[] = [], logs: string[] = [], queries: any[] = [], headers: any[] = []
   const store = { docs }
   const props: Record<string, string> = { ...(opts.props || {}) }
   const cache: Record<string, string> = {}
+  const cal = { events: new Map<string, any>(), log: [] as string[] }
+  let nextId = 1
+  const mkEvent = (title: string, date: Date, o: any) => {
+    const ev: any = { id: 'ev' + nextId++, title, date, description: o.description, guests: new Set<string>((o.guests || '').split(',').filter(Boolean)), popup: [] as number[], invites: o.sendInvites }
+    Object.assign(ev, {
+      getId: () => ev.id, setTitle: (t: string) => { ev.title = t }, setDescription: (d: string) => { ev.description = d }, setAllDayDate: (d: Date) => { ev.date = d },
+      getGuestList: () => [...ev.guests].map(e => ({ getEmail: () => e })), addGuest: (e: string) => { ev.guests.add(e) }, removeGuest: (e: string) => { ev.guests.delete(e) },
+      removeAllReminders: () => { ev.popup = [] }, addPopupReminder: (m: number) => { ev.popup.push(m) }, deleteEvent: () => { cal.events.delete(ev.id); cal.log.push('delete ' + ev.title) },
+    })
+    cal.events.set(ev.id, ev); cal.log.push('create ' + title)
+    return ev
+  }
   const ctx: any = {
+    CalendarApp: { getDefaultCalendar: () => ({ createAllDayEvent: mkEvent, getEventById: (id: string) => cal.events.get(id) || null }) },
     ScriptApp: { getOAuthToken: () => 'tok', getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => ({}) }) }) }), deleteTrigger: () => {} },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'admin@x.com' }) },
     Logger: { log: (m: string) => logs.push(String(m)) },
@@ -40,6 +53,18 @@ function sandbox(docs: unknown[], opts: { mailThrows?: boolean; mailThrowsOn?: n
     UrlFetchApp: {
       fetch: (url: string, o: any) => {
         headers.push(o.headers)
+        if (url.endsWith('/orgs/mthanglee') && (!o.method || o.method === 'get')) return opts.giao ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ fields: enc(opts.giao.org).mapValue.fields }) } : { getResponseCode: () => 404, getContentText: () => '{}' }
+        if (url.includes('/orgs/mthanglee?updateMask') && opts.giao) { const f = JSON.parse(o.payload).fields; for (const k of Object.keys(f)) opts.giao.org[k] = f[k].stringValue; patches.push({ url, body: JSON.parse(o.payload) }); return { getResponseCode: () => 200, getContentText: () => '{}' } }
+        if (url.endsWith(':runQuery') && JSON.parse(o.payload).structuredQuery.from[0].collectionId === 'weddings') {
+          const q = JSON.parse(o.payload).structuredQuery
+          queries.push(q)
+          const filters = q.where.compositeFilter ? q.where.compositeFilter.filters.map((f: any) => f.fieldFilter) : [q.where.fieldFilter]
+          const val = (v: any) => v.timestampValue ?? v.stringValue ?? Number(v.integerValue)
+          const ok = (x: any) => filters.every((f: any) => { const a = x[f.field.fieldPath], b = val(f.value); return a != null && (f.op === 'GREATER_THAN' ? a > b : f.op === 'GREATER_THAN_OR_EQUAL' ? a >= b : f.op === 'LESS_THAN' ? a < b : f.op === 'LESS_THAN_OR_EQUAL' ? a <= b : a === b) })
+          const hits = (opts.giao?.weddings || []).filter(ok)
+          reads += Math.max(1, hits.length)
+          return { getResponseCode: () => 200, getContentText: () => JSON.stringify(hits.length ? hits.map((x: any) => ({ document: { name: `projects/p/databases/(default)/documents/orgs/mthanglee/weddings/${x.id}`, fields: enc(x).mapValue.fields } })) : [{ readTime: 'x' }]) }
+        }
         if (!o.method || o.method === 'get') {
           if (url.includes('/payrollConfig/main')) return opts.cong ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ fields: enc(opts.cong.config).mapValue.fields }) } : { getResponseCode: () => 404, getContentText: () => '{}' }
           if (url.includes('/payroll')) { reads += (opts.cong?.entries || []).length; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ documents: (opts.cong?.entries || []).map((x: any) => ({ name: `projects/p/databases/(default)/documents/orgs/mthanglee/payroll/${x.id}`, fields: enc(x).mapValue.fields })) }) } }
@@ -64,9 +89,14 @@ function sandbox(docs: unknown[], opts: { mailThrows?: boolean; mailThrowsOn?: n
       },
     },
   }
+  if (opts.giao) {
+    const g = opts.giao
+    class FakeDate extends Date { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(g.now) } static now() { return g.now } }
+    ctx.Date = FakeDate
+  }
   vm.createContext(ctx)
   vm.runInContext(code, ctx)
-  return { ctx, mails, patches, logs, queries, headers, props, cache, reads: () => reads }
+  return { ctx, mails, patches, logs, queries, headers, props, cache, cal, reads: () => reads }
 }
 
 describe('Apps Script runtime', () => {
@@ -235,6 +265,82 @@ describe('Apps Script runtime', () => {
       s.ctx.kiemTraPhieu()
       expect(s.mails).toHaveLength(1)
     })
+  })
+})
+
+describe('hạn bàn giao', () => {
+  const at = (d: string, hhmm = '07:05') => Date.parse(`${d}T${hhmm}:00+07:00`)
+  const people = { people: [{ id: 'h', name: 'Hiếu Trần', email: 'hieu@x.com' }, { id: 't', name: 'Tân Tân', email: 'tan@x.com', hidden: true }], items: [] }
+  const wd = (id: string, o: any = {}) => ({ id, kind: 'Cưới', bride: 'Thanh Huyền', groom: 'Văn Thương', date: '2026-11-24', hasVideo: false, photo: { link: '', history: [] }, video: { link: '', history: [] }, serverAt: '2026-11-25T00:00:00Z', ...o })
+  const run = (giao: any, props: Record<string, string> = {}) => sandbox([], { props, cong: { config: people, entries: [] }, giao })
+  it('G1: the first morning sets the start day; deadlines already past are never mailed nor put on the calendar', () => {
+    const giao = { org: { admin: 'a' }, weddings: [wd('old', { date: '2026-11-01' }), wd('cur')], now: at('2026-12-02') }
+    const s = run(giao)
+    s.ctx.kiemTraPhieu()
+    expect(giao.org.deliverSince).toBe('2026-12-02')
+    expect(s.mails.map((m: any) => m.subject)).toEqual(['Còn 2 ngày giao ảnh – Thanh Huyền & Văn Thương (hạn 04/12)'])
+    expect([...s.cal.events.values()].map((e: any) => e.title)).toEqual(['Hạn giao ảnh – Thanh Huyền & Văn Thương'])
+  })
+  it('does nothing before 7 in the morning on the first day', () => {
+    const giao = { org: { admin: 'a' }, weddings: [wd('cur')], now: at('2026-12-02', '06:30') }
+    const s = run(giao)
+    s.ctx.kiemTraPhieu()
+    expect(giao.org.deliverSince).toBeUndefined()
+    expect(s.mails).toEqual([])
+  })
+  it('G2: mails the owner and the assignee once a day; hidden editors get nothing', () => {
+    const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: [wd('a', { photoBy: { id: 'h', name: 'Hiếu Trần' } }), wd('b', { bride: 'Hảo', groom: 'Vy', date: '2026-11-22', photoBy: { id: 't', name: 'Tân Tân' } })], now: at('2026-12-02') }
+    const s = run(giao)
+    s.ctx.kiemTraPhieu()
+    expect(s.mails.map((m: any) => [m.to, m.subject, m.name])).toEqual([
+      ['admin@x.com,hieu@x.com', 'Còn 2 ngày giao ảnh – Thanh Huyền & Văn Thương (hạn 04/12)', 'MThanglee Studio'],
+      ['admin@x.com', 'Hôm nay hạn giao ảnh – Hảo & Vy', 'MThanglee Studio']])
+    s.ctx.kiemTraPhieu()
+    expect(s.mails).toHaveLength(2)
+    giao.now = at('2026-12-03'); s.ctx.kiemTraPhieu()
+    expect(s.mails.map((m: any) => m.subject).slice(2)).toEqual(['Trễ 1 ngày giao ảnh – Hảo & Vy'])
+  })
+  it('G3: one event per deadline, guest = assignee; reassigning updates it; delivering deletes it', () => {
+    const w = wd('a', { photoBy: { id: 'h', name: 'Hiếu Trần' }, hasVideo: true })
+    const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: [w], now: at('2026-12-02') }
+    const s = run(giao)
+    s.ctx.kiemTraPhieu()
+    const evs = () => [...s.cal.events.values()].map((e: any) => [e.title, e.date.toISOString(), [...e.guests].join(), e.popup.join()])
+    expect(evs()).toEqual([['Hạn giao ảnh – Thanh Huyền & Văn Thương', '2026-12-03T17:00:00.000Z', 'hieu@x.com', '2880'], ['Hạn giao video – Thanh Huyền & Văn Thương', '2026-12-18T17:00:00.000Z', '', '2880']])
+    // minute runs: a change shows up by serverAt
+    Object.assign(w, { date: '2026-11-25', photoBy: undefined, serverAt: '2026-12-02T00:10:00Z' }); delete (w as any).photoBy
+    giao.now = at('2026-12-02', '07:11'); s.ctx.kiemTraPhieu()
+    expect(evs().map(e => e.slice(0, 3))).toEqual([['Hạn giao ảnh – Thanh Huyền & Văn Thương', '2026-12-04T17:00:00.000Z', ''], ['Hạn giao video – Thanh Huyền & Văn Thương', '2026-12-19T17:00:00.000Z', '']])
+    Object.assign(w, { photo: { link: '', history: [], deliveredAt: 5 }, serverAt: '2026-12-02T00:12:00Z' })
+    giao.now = at('2026-12-02', '07:13'); s.ctx.kiemTraPhieu()
+    expect(evs().map(e => e[0])).toEqual(['Hạn giao video – Thanh Huyền & Văn Thương'])
+    expect(s.cal.log.filter((l: string) => l.startsWith('create'))).toHaveLength(2)
+    expect(s.mails).toHaveLength(1)   // minute runs never mail
+  })
+  it('G5: a cancelled or hidden wedding loses its event; an unknown one is cleaned up on the next morning', () => {
+    const w = wd('a')
+    const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: [w], now: at('2026-12-02') }
+    const s = run(giao)
+    s.ctx.kiemTraPhieu()
+    expect(s.cal.events.size).toBe(1)
+    Object.assign(w, { cancelled: true, serverAt: '2026-12-02T00:20:00Z' })
+    giao.now = at('2026-12-02', '07:21'); s.ctx.kiemTraPhieu()
+    expect(s.cal.events.size).toBe(0)
+    Object.assign(w, { cancelled: false, serverAt: '2026-12-02T00:30:00Z' })
+    giao.now = at('2026-12-02', '07:31'); s.ctx.kiemTraPhieu()
+    expect(s.cal.events.size).toBe(1)
+    giao.weddings = []
+    giao.now = at('2026-12-03'); s.ctx.kiemTraPhieu()
+    expect(s.cal.events.size).toBe(0)
+  })
+  it('keeps going when one mail fails, and retries it next minute without mailing the others twice', () => {
+    const giao = { org: { admin: 'a', deliverSince: '2026-11-01' }, weddings: [wd('a'), wd('b', { bride: 'Hảo', groom: 'Vy', date: '2026-11-22' })], now: at('2026-12-02') }
+    const s = sandbox([], { props: {}, cong: { config: people, entries: [] }, giao, mailThrowsOn: 1 })
+    expect(() => s.ctx.kiemTraPhieu()).toThrow()
+    expect(s.mails).toHaveLength(1)
+    giao.now = at('2026-12-02', '07:06'); s.ctx.kiemTraPhieu()
+    expect(s.mails).toHaveLength(2)
+    expect(new Set(s.mails.map((m: any) => m.subject)).size).toBe(2)
   })
 })
 

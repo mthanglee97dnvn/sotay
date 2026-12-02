@@ -185,13 +185,34 @@ var SoTay = (function(exports) {
 		"Tiệc báo hỷ"
 	];
 	const coupleName = (w) => [w.bride, w.groom].map((s) => (s || "").trim()).filter(Boolean).join(" & ") || "Chưa có tên";
-	new Intl.DateTimeFormat("en-CA", {
+	// src/domain/vn-date.ts
+	const fmt = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "Asia/Ho_Chi_Minh",
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit"
 	});
+	const DAY = 864e5;
+	/** Today's date in Vietnam as YYYY-MM-DD, whatever the device time zone. */
+	const todayVN = (now = /* @__PURE__ */ new Date()) => fmt.format(now);
+	const utc = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+	/** Calendar days from Vietnam-today to `date` (negative if past). */
+	const daysUntil = (date, now = /* @__PURE__ */ new Date()) => Math.round((utc(date) - utc(todayVN(now))) / DAY);
+	const addDays = (date, n) => new Date(utc(date) + n * DAY).toISOString().slice(0, 10);
 	const dmy = (date) => date ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : "";
+	const WD_LONG = [
+		"Chủ nhật",
+		"Thứ Hai",
+		"Thứ Ba",
+		"Thứ Tư",
+		"Thứ Năm",
+		"Thứ Sáu",
+		"Thứ Bảy"
+	];
+	/** "Thứ Ba, 17/11/2026": shown under date boxes, since browsers may display them as mm/dd. */
+	const dateLong = (date) => date ? `${WD_LONG[new Date(utc(date)).getUTCDay()]}, ${dmy(date)}` : "";
+	/** Epoch ms of a Vietnam wall-clock time. */
+	const vnTime = (date, hhmm = "00:00") => (/* @__PURE__ */ new Date(`${date}T${hhmm}:00+07:00`)).getTime();
 	// src/domain/notify.ts
 	const APP_URL = "https://sotay.mthangleestudio.com/";
 	/** Plain-text email about a client's form, or null when it has no answers. */
@@ -244,6 +265,64 @@ var SoTay = (function(exports) {
 		return h1.toString(36) + h2.toString(36);
 	}
 	[...TEXT_KEYS, ...TIME_KEYS];
+	// src/domain/deliver.ts
+	const APP = "https://sotay.mthangleestudio.com/";
+	const clamp = (n, d) => Math.max(1, Math.min(90, Math.round(typeof n === "number" && isFinite(n) ? n : d)));
+	/** Contract defaults: photos 10 days after the ceremony, video 25 (the later end of 20–25), remind 2 days before. */
+	const deliverCfg = (o = {}) => ({
+		photoDays: clamp(o.deliverPhotoDays, 10),
+		videoDays: clamp(o.deliverVideoDays, 25),
+		remindDays: clamp(o.deliverRemindDays, 2),
+		since: o.deliverSince
+	});
+	const dayGap = (from, to) => daysUntil(to, new Date(vnTime(from, "12:00")));
+	function deadlines(w, cfg, today) {
+		if (!w.date) return [];
+		const one = (kind, days) => {
+			const due = addDays(w.date, days), at = w[kind]?.deliveredAt;
+			return {
+				kind,
+				due,
+				left: dayGap(today, due),
+				...at ? { delivered: at } : {}
+			};
+		};
+		return w.hasVideo ? [one("photo", cfg.photoDays), one("video", cfg.videoDays)] : [one("photo", cfg.photoDays)];
+	}
+	function reminderFor(due, today, remindDays) {
+		const left = dayGap(today, due);
+		return left === remindDays ? "before" : left === 0 ? "today" : left < 0 ? "late" : null;
+	}
+	const what = (k) => k === "photo" ? "ảnh" : "video";
+	const whoLabel = (k) => k === "photo" ? "Người chỉnh ảnh" : "Người dựng video";
+	/** Internal reminder to the owner and the assigned editor. */
+	/** `greet`: whom the mail greets; '' when the assignee doesn't receive it (then it greets the owner). */
+	function deliverMail(w, kind, due, today, assignee, greet = assignee) {
+		const name = coupleName(w), left = dayGap(today, due), k = what(kind);
+		const subject = left > 0 ? `Còn ${left} ngày giao ${k} – ${name} (hạn ${due.slice(8, 10)}/${due.slice(5, 7)})` : left === 0 ? `Hôm nay hạn giao ${k} – ${name}` : `Trễ ${-left} ngày giao ${k} – ${name}`;
+		const lead = left > 0 ? `Còn ${left} ngày tới hạn giao ${k} cho ${name}.` : left === 0 ? `Hôm nay là hạn giao ${k} cho ${name}.` : `Đã trễ ${-left} ngày so với hạn giao ${k} cho ${name}.`;
+		return {
+			subject,
+			body: [
+				`Chào ${greet || "anh"},`,
+				"",
+				lead,
+				`- Lễ: ${w.kind}, ${dateLong(w.date)}`,
+				`- Hạn giao ${k}: ${dateLong(due)}`,
+				`- ${whoLabel(kind)}: ${assignee || "chưa chia"}`,
+				"",
+				"Giao xong nhớ báo để MThanglee Studio đánh dấu \"Đã giao\" trên Sổ Tay nhé.",
+				`Mở Sổ Tay: ${APP}`,
+				"",
+				"MThanglee Studio"
+			].join("\n")
+		};
+	}
+	const deliverEvent = (w, kind, due) => ({
+		title: `Hạn giao ${what(kind)} – ${coupleName(w)}`,
+		description: `Lễ ${w.kind} ${dmy(w.date)} · Mở Sổ Tay: ${APP}`,
+		date: due
+	});
 	[
 		["Chỉnh sửa ảnh đính hôn phóng sự – 2 máy", 4e5],
 		["Chỉnh sửa ảnh đính hôn truyền thống", 25e4],
@@ -406,8 +485,8 @@ var SoTay = (function(exports) {
 					} }
 				} });
 			} catch (e) {
-				try {
-					kiemTraCong(props);
+				for (const f of [kiemTraCong, kiemTraGiao]) try {
+					f(props);
 				} catch (c) {
 					Logger.log(String(c));
 				}
@@ -445,6 +524,11 @@ var SoTay = (function(exports) {
 				kiemTraCong(props);
 			} catch (e) {
 				congError = String(e);
+			}
+			try {
+				kiemTraGiao(props);
+			} catch (e) {
+				congError = [congError, String(e)].filter(Boolean).join(". ");
 			}
 			if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại` + (congError ? `. ${congError}` : ""));
 			props.setProperty("lastCheck", startedAt.toISOString());
@@ -584,6 +668,161 @@ var SoTay = (function(exports) {
 			name: "Sổ Tay MThanglee"
 		});
 		Logger.log("Đã gửi email thử.");
+	}
+	const GIAO_MARGIN_MS = 12e4;
+	const vnHour = (d) => Number(new Intl.DateTimeFormat("en-GB", {
+		timeZone: "Asia/Ho_Chi_Minh",
+		hour: "2-digit",
+		hourCycle: "h23"
+	}).format(d));
+	const shortHash = (s) => {
+		let h = 0;
+		for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0;
+		return (h >>> 0).toString(36);
+	};
+	function queryWeddings(filters) {
+		return (call(`${ORG_DOCS}:runQuery`, "post", { structuredQuery: {
+			from: [{ collectionId: "weddings" }],
+			where: filters.length > 1 ? { compositeFilter: {
+				op: "AND",
+				filters
+			} } : filters[0]
+		} }) || []).filter((r) => r.document).map((r) => ({
+			...decode({ mapValue: { fields: r.document.fields } }),
+			id: String(r.document.name).split("/weddings/")[1]
+		}));
+	}
+	/** Each morning (first run from 07:00): mail due reminders and bring the calendar in line.
+	*  Every minute: re-check the calendar for weddings changed since the last run (no mails). */
+	function kiemTraGiao(props) {
+		const orgD = call(ORG_DOCS, "get", void 0, true);
+		if (!orgD) return;
+		const org = decode({ mapValue: { fields: orgD.fields } });
+		const cfg = deliverCfg(org);
+		const now = /* @__PURE__ */ new Date(), today = todayVN(now), nowIso = now.toISOString();
+		const daily = props.getProperty("giaoDay") !== today && vnHour(now) >= 7;
+		let since = cfg.since;
+		if (!since) {
+			if (!daily) return;
+			since = today;
+			call(`${ORG_DOCS}?updateMask.fieldPaths=deliverSince`, "patch", { fields: { deliverSince: { stringValue: today } } });
+		}
+		const mark = props.getProperty("giaoMark");
+		let ws;
+		if (daily) {
+			const from = addDays(since, -Math.max(cfg.photoDays, cfg.videoDays));
+			ws = queryWeddings([rangeFilter("date", "GREATER_THAN_OR_EQUAL", { stringValue: from }), rangeFilter("date", "LESS_THAN_OR_EQUAL", { stringValue: today })]);
+		} else {
+			if (!mark) {
+				props.setProperty("giaoMark", nowIso);
+				return;
+			}
+			ws = queryWeddings([rangeFilter("serverAt", "GREATER_THAN", { timestampValue: (/* @__PURE__ */ new Date(Date.parse(mark) - GIAO_MARGIN_MS)).toISOString() })]);
+			if (!ws.length) {
+				props.setProperty("giaoMark", nowIso);
+				return;
+			}
+		}
+		const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, "get", void 0, true);
+		const people = cfgDoc ? decode({ mapValue: { fields: cfgDoc.fields } }).people || [] : [];
+		const owner = String(Session.getEffectiveUser().getEmail() || "");
+		const emailOf = (by) => {
+			return (by && people.find((x) => x.id === by.id && !x.hidden))?.email?.trim().toLowerCase() || "";
+		};
+		const sent = JSON.parse(props.getProperty("giaoSent") || "{}");
+		const events = JSON.parse(props.getProperty("giaoEvents") || "{}");
+		const saveSent = () => props.setProperty("giaoSent", JSON.stringify(sent));
+		const saveEvents = () => props.setProperty("giaoEvents", JSON.stringify(events));
+		const cal = CalendarApp.getDefaultCalendar();
+		const seen = {};
+		let failed = 0;
+		const syncEvent = (key, want) => {
+			const cur = events[key];
+			if (!want) {
+				if (cur) {
+					const ev = cal.getEventById(cur.id);
+					if (ev) ev.deleteEvent();
+					delete events[key];
+					saveEvents();
+				}
+				return;
+			}
+			const sig = shortHash([
+				want.title,
+				want.date,
+				want.guest,
+				want.description,
+				cfg.remindDays
+			].join("|"));
+			if (cur && cur.sig === sig) return;
+			const day = /* @__PURE__ */ new Date(want.date + "T00:00:00+07:00");
+			let ev = cur ? cal.getEventById(cur.id) : null;
+			if (ev) {
+				ev.setTitle(want.title);
+				ev.setDescription(want.description);
+				ev.setAllDayDate(day);
+				for (const g of ev.getGuestList()) if (g.getEmail() !== want.guest) ev.removeGuest(g.getEmail());
+				if (want.guest && !ev.getGuestList().some((g) => g.getEmail() === want.guest)) ev.addGuest(want.guest);
+			} else ev = cal.createAllDayEvent(want.title, day, {
+				description: want.description,
+				guests: want.guest,
+				sendInvites: true
+			});
+			ev.removeAllReminders();
+			ev.addPopupReminder(cfg.remindDays * 24 * 60);
+			events[key] = {
+				id: ev.getId(),
+				sig
+			};
+			saveEvents();
+		};
+		for (const w of ws) {
+			const list = !w.cancelled && !w.hidden && !w.purged && !!w.date ? deadlines(w, cfg, today) : [];
+			for (const kind of ["photo", "video"]) {
+				const key = `${w.id}:${kind}`;
+				seen[key] = true;
+				const d = list.find((x) => x.kind === kind);
+				const open = !!d && !d.delivered && d.due >= since;
+				const by = kind === "photo" ? w.photoBy : w.videoBy, ed = emailOf(by);
+				try {
+					if (daily && open) {
+						if (reminderFor(d.due, today, cfg.remindDays) && sent[key] !== today) {
+							const m = deliverMail(w, kind, d.due, today, by?.name, ed ? by?.name : "");
+							MailApp.sendEmail({
+								to: [owner, ed].filter((x, i, a) => x && a.indexOf(x) === i).join(","),
+								subject: m.subject,
+								body: m.body,
+								name: "MThanglee Studio"
+							});
+							sent[key] = today;
+							saveSent();
+						}
+					}
+					const ev = deliverEvent(w, kind, d ? d.due : "");
+					syncEvent(key, open && w.date <= today ? {
+						...ev,
+						guest: ed && ed !== owner.toLowerCase() ? ed : ""
+					} : null);
+				} catch (e) {
+					failed++;
+					Logger.log("Lỗi hạn bàn giao " + key + ": " + e);
+				}
+			}
+		}
+		if (daily) {
+			for (const key of Object.keys(events)) if (!seen[key]) try {
+				syncEvent(key, null);
+			} catch (e) {
+				failed++;
+				Logger.log("Lỗi xoá lịch " + key + ": " + e);
+			}
+			const keepFrom = addDays(today, -60);
+			for (const [k, d] of Object.entries(sent)) if (d < keepFrom) delete sent[k];
+			saveSent();
+		}
+		if (failed) throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`);
+		if (daily) props.setProperty("giaoDay", today);
+		props.setProperty("giaoMark", nowIso);
 	}
 	exports.caiDat = caiDat;
 	exports.guiThu = guiThu;
