@@ -740,7 +740,7 @@ with sync_playwright() as p:
         seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh', 'email': 'linh@x.vn'}, {'id': 'p2', 'name': 'Tú'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
         for i, pid, nm in [('a', 'p1', 'Linh'), ('b', 'p2', 'Tú')]:
             seed[f'orgs/mthanglee/payroll/{i}'] = {'date': '2026-11-03', 'personId': pid, 'person': nm, 'item': 'X', 'price': 600000, 'createdAt': 1, 'updatedAt': 1}
-        g = b.new_page(viewport={'width': 390, 'height': 844})
+        g = b.new_page(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Ho_Chi_Minh')
         g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 5, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
         g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','payroll')")
         g.goto(BASE)
