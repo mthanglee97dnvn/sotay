@@ -1,7 +1,7 @@
 // Runs inside Google Apps Script (V8). Bundled into tools/apps-script/Code.gs.
 import { buildEmail } from '../../src/domain/notify'
 import { answersSig } from '../../src/domain/invite'
-import { entryMail, monthOf, monthTotals, paidMail, type PayConfig, type PayEntry } from '../../src/domain/payroll'
+import { entryMail, monthOf, monthTotals, paidMail, reportMail, type PayConfig, type PayEntry, type PayRow } from '../../src/domain/payroll'
 
 declare const ScriptApp: any, UrlFetchApp: any, MailApp: any, Session: any, Logger: any, LockService: any, CacheService: any, PropertiesService: any
 
@@ -91,7 +91,8 @@ const CONG_MARGIN_MS = 30 * 60 * 1000
 /** How long sent marks are kept; must be longer than the query margin. */
 const CONG_KEEP_MS = 2 * 24 * 3600 * 1000
 
-/** Chấm công: mail the editor when a set is logged for them (from the first run on) and when their month is marked paid. */
+/** Chấm công: mail the editor when a set is logged for them (from the first run on), when their month is marked paid,
+ *  and when the owner presses "Gửi báo cáo". */
 function kiemTraCong(props: any) {
   const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, 'get', undefined, true)
   if (!cfgDoc) return // chấm công not set up yet
@@ -112,6 +113,8 @@ function kiemTraCong(props: any) {
   // Saved right after each mail, so a later failure can never send the same mail again.
   const saveSent = () => props.setProperty('congSent', JSON.stringify(sent))
   const savePaid = () => props.setProperty('congPaidSent', JSON.stringify(paidSent))
+  const reportSent: Record<string, number> = JSON.parse(props.getProperty('congReportSent') || '{}')
+  const saveReport = () => props.setProperty('congReportSent', JSON.stringify(reportSent))
   let failed = 0
   for (const x of fresh.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!(x.createdAt > since) || sent[x.id]) continue
@@ -126,26 +129,32 @@ function kiemTraCong(props: any) {
       sent[x.id] = x.createdAt; saveSent()
     } catch (e) { failed++; Logger.log('Lỗi khi gửi mail chấm công: ' + e) }
   }
-  for (const [month, byPerson] of Object.entries(cfg.paid || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
-    const key = `${month}:${pid}`
-    if (!at || paidSent[key] === at || !(at > since)) continue
-    try {
-      const to = emailOf(pid)
-      const row = to ? monthTotals(monthEntries(month), month, cfg).find(r => r.personId === pid) : undefined
-      if (to && row) {
-        const m = paidMail(row, month)
-        MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
-      }
-      paidSent[key] = at; savePaid()
-    } catch (e) { failed++; Logger.log('Lỗi khi gửi mail đã thanh toán: ' + e) }
+  // Paid and "Gửi báo cáo" requests: one mail per (month, person, time pressed).
+  const monthMails = (reqs: PayConfig['paid'], done: Record<string, number>, save: () => void,
+    mail: (row: PayRow, month: string) => { subject: string; body: string }, what: string) => {
+    for (const [month, byPerson] of Object.entries(reqs || {})) for (const [pid, at] of Object.entries(byPerson || {})) {
+      const key = `${month}:${pid}`
+      if (!at || done[key] === at || !(at > since)) continue
+      try {
+        const to = emailOf(pid)
+        const row = to ? monthTotals(monthEntries(month), month, cfg).find(r => r.personId === pid) : undefined
+        if (to && row) {
+          const m = mail(row, month)
+          MailApp.sendEmail({ to, subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+        }
+        done[key] = at; save()
+      } catch (e) { failed++; Logger.log(`Lỗi khi gửi mail ${what}: ` + e) }
+    }
   }
+  monthMails(cfg.paid, paidSent, savePaid, paidMail, 'đã thanh toán')
+  monthMails(cfg.report, reportSent, saveReport, (row, month) => reportMail(row, month, cfg), 'báo cáo')
   // Keep the lists small: anything older than the query window can't come back, so forget it
   // and move the start mark past it.
   const keepFrom = now - CONG_KEEP_MS
   props.setProperty('congSince', String(Math.max(since, keepFrom)))
   for (const [k, t] of Object.entries(sent)) if (t < keepFrom) delete sent[k]
-  for (const [k, t] of Object.entries(paidSent)) if (t < keepFrom) delete paidSent[k]
-  saveSent(); savePaid()
+  for (const list of [paidSent, reportSent]) for (const [k, t] of Object.entries(list)) if (t < keepFrom) delete list[k]
+  saveSent(); savePaid(); saveReport()
   props.setProperty('congMark', String(now))
   if (failed) throw new Error(`Có ${failed} mail chấm công chưa gửi được, lần sau sẽ thử lại`)
 }

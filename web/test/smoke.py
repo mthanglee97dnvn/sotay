@@ -735,6 +735,35 @@ with sync_playwright() as p:
         assert cfg['paid']['2026-11'] == {} and len(cfg['items']) == 1 and len(cfg['people']) == 1, cfg
         g.close()
     check('Chấm công: edits keep a hidden wedding link; a month can be marked paid per person', payroll_more)
+    def payroll_report():
+        seed = dict(SEED)
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh', 'email': 'linh@x.vn'}, {'id': 'p2', 'name': 'Tú'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
+        for i, pid, nm in [('a', 'p1', 'Linh'), ('b', 'p2', 'Tú')]:
+            seed[f'orgs/mthanglee/payroll/{i}'] = {'date': '2026-11-03', 'personId': pid, 'person': nm, 'item': 'X', 'price': 600000, 'createdAt': 1, 'updatedAt': 1}
+        g = b.new_page(viewport={'width': 390, 'height': 844})
+        g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 5, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','payroll')")
+        g.goto(BASE)
+        g.get_by_role('button', name=re.compile('^Linh')).click()
+        g.once('dialog', lambda d: d.dismiss())
+        g.get_by_role('button', name='Gửi báo cáo cho Linh').click(); g.wait_for_timeout(250)
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert not cfg.get('report'), cfg
+        msgs = []
+        g.once('dialog', lambda d: (msgs.append(d.message), d.accept()))
+        g.get_by_role('button', name='Gửi báo cáo cho Linh').click(); g.wait_for_timeout(250)
+        assert msgs == ['Gửi báo cáo tháng 11/2026 cho Linh (linh@x.vn): 1 bộ – 600.000đ?'], msgs
+        cfg = g.evaluate("() => window.__store.get('orgs/mthanglee/payrollConfig/main')")
+        assert cfg['report']['2026-11']['p1'] > 0 and len(cfg['items']) == 1, cfg
+        expect(g.get_by_text('Đã gửi, Linh sẽ nhận mail trong 1–2 phút')).to_be_visible()
+        expect(g.get_by_role('button', name=re.compile('^Linh'))).to_contain_text('Gửi báo cáo 17/11 10:05')
+        g.get_by_role('button', name=re.compile('^Tú')).click()
+        expect(g.get_by_role('button', name='Gửi báo cáo cho Tú')).to_have_count(0)
+        expect(g.get_by_text('Chưa có email – thêm trong Thêm → Chấm công')).to_be_visible()
+        g.emulate_media(color_scheme='dark'); g.wait_for_timeout(200)
+        g.screenshot(path='/tmp/payroll-report.png')
+        g.close()
+    check('Chấm công: Gửi báo cáo asks first, records the request, and needs an email', payroll_report)
     def payroll_email():
         seed = dict(SEED)
         seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}

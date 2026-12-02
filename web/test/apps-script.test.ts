@@ -130,7 +130,7 @@ describe('Apps Script runtime', () => {
   })
 
   describe('chấm công mails', () => {
-    const NOW = Date.parse('2026-12-02T03:00:00Z')
+    const NOW = Date.now() // the script compares with the real clock, so a fixed time breaks once it is 30 min old
     const cfg = (paid = {}) => ({ people: [{ id: 'h', name: 'Hiếu Trần', email: 'hieu@x.com' }, { id: 't', name: 'Tân Tân' }], items: [], paid })
     const ent = (id: string, o: any = {}) => ({ id, date: '2026-12-01', personId: 'h', person: 'Hiếu Trần', item: 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', price: 600000, createdAt: NOW + 1000, updatedAt: NOW, ...o })
     it('first run only sets the start mark; later sets go to the editor once', () => {
@@ -196,6 +196,39 @@ describe('Apps Script runtime', () => {
       s.ctx.UrlFetchApp.fetch = (u: string, o: any) => { const r = realFetch(u, o); const t = r.getContentText(); return { getResponseCode: r.getResponseCode, getContentText: () => t.replace(/"price":\{"integerValue":"600000"\}/g, '"price":{"doubleValue":600000}') } }
       s.ctx.kiemTraPhieu()
       expect(s.mails[0].subject).toContain('600.000đ')
+    })
+    describe('báo cáo tháng', () => {
+      const props = () => ({ congSince: String(NOW + 5000) })
+      const withReport = (report: any) => ({ ...cfg(), report })
+      it('R1: mails the month statement once per request', () => {
+        const s = sandbox([], { props: props(), cong: { config: withReport({ '2026-12': { h: NOW + 9000 } }), entries: [ent('n1'), ent('n2', { date: '2026-12-02' })] } })
+        s.ctx.kiemTraPhieu()
+        expect(s.mails.map((m: any) => [m.to, m.subject, m.name])).toEqual([['hieu@x.com', 'Báo cáo công tháng 12/2026 – 1.200.000đ', 'MThanglee Studio']])
+        expect((s.mails[0] as any).body).toContain('(chưa thanh toán)')
+        s.ctx.kiemTraPhieu()
+        expect(s.mails).toHaveLength(1)
+      })
+      it('R2: pressing again (a new time) sends again', () => {
+        const config = withReport({ '2026-12': { h: NOW + 9000 } })
+        const s = sandbox([], { props: props(), cong: { config, entries: [ent('n1')] } })
+        s.ctx.kiemTraPhieu()
+        config.report['2026-12'].h = NOW + 20000
+        s.ctx.kiemTraPhieu()
+        expect(s.mails).toHaveLength(2)
+      })
+      it('R3: no email or no sets sends nothing and is not retried', () => {
+        const s = sandbox([], { props: props(), cong: { config: withReport({ '2026-12': { t: NOW + 9000 }, '2026-10': { h: NOW + 9000 } }), entries: [ent('n1'), ent('t1', { personId: 't', person: 'Tân Tân', createdAt: NOW })] } })
+        s.ctx.kiemTraPhieu()
+        expect(s.mails).toEqual([])
+        expect(Object.keys(JSON.parse(s.props.congReportSent)).sort()).toEqual(['2026-10:h', '2026-12:t'])
+      })
+      it('R4: a failed send is retried next minute', () => {
+        const s = sandbox([], { props: props(), mailThrowsOn: 1, cong: { config: withReport({ '2026-12': { h: NOW + 9000 } }), entries: [ent('n1', { createdAt: NOW })] } })
+        expect(() => s.ctx.kiemTraPhieu()).toThrow()
+        expect(JSON.parse(s.props.congReportSent || '{}')).toEqual({})
+        s.ctx.kiemTraPhieu()
+        expect(s.mails.map((m: any) => m.subject)).toEqual(['Báo cáo công tháng 12/2026 – 600.000đ'])
+      })
     })
     it('does nothing without the chấm công settings', () => {
       const s = sandbox([inviteDoc('t1', { bride: 'Linh' })])

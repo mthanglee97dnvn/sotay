@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { money, parseMoney, monthOf, shiftMonth, monthTotals, statement, paidState, entryMail, paidMail, isEmail, SEED_ITEMS, type PayEntry, type PayConfig } from '../src/domain/payroll'
+import { money, parseMoney, monthOf, shiftMonth, monthTotals, statement, paidState, entryMail, paidMail, reportMail, isEmail, SEED_ITEMS, type PayEntry, type PayConfig } from '../src/domain/payroll'
 
 const e = (o: Partial<PayEntry>): PayEntry => ({ id: Math.random().toString(36).slice(2), date: '2026-11-22', personId: 'p1', person: 'Linh', item: 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', price: 600000, createdAt: 1, updatedAt: 1, ...o })
 const cfg: PayConfig = { people: [{ id: 'p1', name: 'Linh' }, { id: 'p2', name: 'Hùng' }], items: SEED_ITEMS }
@@ -88,6 +88,33 @@ Chi tiết:
 
 Cảm ơn bạn nhiều!
 MThanglee Studio` })
+  })
+  describe('report mail', () => {
+    const at = new Date(2026, 11, 5, 10).getTime()
+    const list = [e({ date: '2026-11-05', item: 'Chỉnh sửa ảnh hôn phối phóng sự', price: 400000, createdAt: 1 }), e({ date: '2026-11-22', weddingName: 'Trà My & Phát Lộc', createdAt: 2 })]
+    const body = (status: string) => `Chào Linh,
+
+MThanglee Studio gửi bạn bảng công tháng 11/2026: 2 bộ – 1.000.000đ (${status}).
+
+Chi tiết:
+- 05/11 Chỉnh sửa ảnh hôn phối phóng sự: 400.000đ
+- 22/11 Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy (Trà My & Phát Lộc): 600.000đ
+
+Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.
+
+MThanglee Studio`
+    it('says unpaid', () => {
+      const rows = monthTotals(list, '2026-11', cfg)
+      expect(reportMail(rows[0], '2026-11', cfg)).toEqual({ subject: 'Báo cáo công tháng 11/2026 – 1.000.000đ', body: body('chưa thanh toán') })
+    })
+    it('says paid with the date', () => {
+      const c = { ...cfg, paid: { '2026-11': { [list[0].personId]: at } } }
+      expect(reportMail(monthTotals(list, '2026-11', c)[0], '2026-11', c).body).toBe(body('đã thanh toán 05/12'))
+    })
+    it('counts sets logged after paying', () => {
+      const c = { ...cfg, paid: { '2026-11': { [list[0].personId]: 1 } } }
+      expect(reportMail(monthTotals(list, '2026-11', c)[0], '2026-11', c).body).toBe(body(`đã thanh toán ${String(new Date(1).getDate()).padStart(2, '0')}/${String(new Date(1).getMonth() + 1).padStart(2, '0')}, 1 bộ ghi sau chưa thanh toán`))
+    })
   })
   it('checks an email address loosely', () => {
     for (const ok of ['hieu@gmail.com', ' Tan.Tan+edit@studio.vn ']) expect(isEmail(ok)).toBe(true)

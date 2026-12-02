@@ -17,8 +17,9 @@ export interface PayEntry {
 }
 export interface PayPerson { id: string; name: string; email?: string; hidden?: boolean }
 export interface PayItem { id: string; name: string; price: number; hidden?: boolean }
-/** paid[month][personId] = when the owner marked that month paid for that person. */
-export interface PayConfig { people: PayPerson[]; items: PayItem[]; paid?: Record<string, Record<string, number>> }
+/** paid[month][personId] = when the owner marked that month paid for that person;
+ *  report[month][personId] = when the owner last asked to mail that person the month's statement. */
+export interface PayConfig { people: PayPerson[]; items: PayItem[]; paid?: Record<string, Record<string, number>>; report?: Record<string, Record<string, number>> }
 
 export const SEED_ITEMS: PayItem[] = ([
   ['Chỉnh sửa ảnh đính hôn phóng sự – 2 máy', 400000],
@@ -101,5 +102,18 @@ export function paidMail(row: PayRow, month: string): { subject: string; body: s
     subject: `Đã thanh toán công tháng ${monthLabel(month)} – ${money(row.total)}`,
     body: [`Chào ${row.name},`, '', `MThanglee Studio đã thanh toán công tháng ${monthLabel(month)} cho bạn: ${row.count} bộ – ${money(row.total)}.`, '',
       'Chi tiết:', ...row.entries.map(lineOf), '', 'Cảm ơn bạn nhiều!', MAIL_END].join('\n'),
+  }
+}
+
+const dayMonth = (t: number) => { const d = new Date(t); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` }
+
+/** Mail with the month's statement, sent when the owner presses "Gửi báo cáo". */
+export function reportMail(row: PayRow, month: string, cfg: PayConfig): { subject: string; body: string } {
+  const ps = paidState(row, month, cfg)
+  const status = !ps.paid ? 'chưa thanh toán' : `đã thanh toán ${dayMonth(ps.at)}${ps.after ? `, ${ps.after} bộ ghi sau chưa thanh toán` : ''}`
+  return {
+    subject: `Báo cáo công tháng ${monthLabel(month)} – ${money(row.total)}`,
+    body: [`Chào ${row.name},`, '', `MThanglee Studio gửi bạn bảng công tháng ${monthLabel(month)}: ${row.count} bộ – ${money(row.total)} (${status}).`, '',
+      'Chi tiết:', ...row.entries.map(lineOf), '', 'Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.', '', MAIL_END].join('\n'),
   }
 }
