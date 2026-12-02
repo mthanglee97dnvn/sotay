@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'preact/hooks'
 import { signal } from '@preact/signals'
-import { weddingsReady, saveWedding, visibleWeddings, setDelivered } from '../data/weddings'
+import { weddingsReady, saveWedding, visibleWeddings, setDeliverDone } from '../data/weddings'
 import { leadDays, canEdit, deliverSettings } from '../data/org'
-import { deadlines, leftText, tracked } from '../domain/deliver'
+import { coupleDeliver, leftText } from '../domain/deliver'
 import { upcomingChips } from '../domain/wedding'
 import { matches } from '../domain/search'
 import { consultDue } from '../domain/consult'
@@ -174,12 +174,12 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
     {next && <Hero w={next} />}
     {(() => {
       const dl = deliverRowsOf()
-      const late = dl.filter(r => r.d.left < 0).length
+      const late = dl.filter(r => r.c.urgent != null && r.c.urgent < 0).length
       return <div class="bigcards" role="group" aria-label="Lọc">
         <button class="bigcard" aria-pressed={f === 'consult'} onClick={() => toggle('consult')}>
           <span class="lb"><ICalendar size={16} />Cần hẹn tư vấn</span><b class="n">{chips.consult}</b><span class="sub">còn ≤ {leadDays.value} ngày tới lễ</span></button>
         <button class="bigcard" aria-pressed={f === 'deliver'} onClick={() => toggle('deliver')}>
-          <span class="lb"><ICheck size={16} />Cần bàn giao</span><b class="n">{dl.length}</b><span class={'sub' + (late ? ' late' : '')}>{late ? `${late} bộ trễ hạn` : 'không bộ nào trễ'}</span></button>
+          <span class="lb"><ICheck size={16} />Cần bàn giao</span><b class="n">{dl.length}</b><span class={'sub' + (late ? ' late' : '')}>{late ? `${late} cặp trễ hạn` : 'không cặp nào trễ'}</span></button>
       </div>
     })()}
     {f === 'all' && !q && <TodayStrip tasks={tasks} />}
@@ -199,41 +199,48 @@ export function Upcoming({ tasks, newForms, updatedForms = 0, calBar }: { tasks:
 }
 
 /** Two big cards filter the list: Cần hẹn tư vấn (by month, folding) and Cần bàn giao (by urgency). */
-/** Open delivery deadlines of ceremonies already held, most urgent first. */
+/** Couples in Cần bàn giao, most urgent first (those fully delivered and waiting for the final tick first). */
 function deliverRowsOf() {
   const cfg = deliverSettings.value, today = todayVN()
   if (!cfg.since) return []
   return visibleWeddings.value
-    .filter(w => w.date && w.date <= today && !w.cancelled)
-    .flatMap(w => deadlines(w, cfg, today).filter(d => tracked(d, today, cfg.since)).map(d => ({ w, d })))
-    .sort((a, b) => a.d.left - b.d.left || a.w.date.localeCompare(b.w.date))
+    .map(w => ({ w, c: coupleDeliver(w, cfg, today) }))
+    .filter(x => x.c.inList)
+    .sort((a, b) => (a.c.urgent ?? -999) - (b.c.urgent ?? -999) || a.w.date.localeCompare(b.w.date))
 }
-const dPill = (d: { kind: string; left: number; delivered?: number }) => <span class={'pill' + (d.left < 0 ? ' late' : d.left <= deliverSettings.value.remindDays ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>
+type DRow = ReturnType<typeof deliverRowsOf>[number]
 
-/** Bàn giao grouped by urgency. */
+/** Cần bàn giao: one row per couple, grouped by its most pressing item; couples with everything delivered wait on top for the final tick. */
 function DeliverGroups() {
   const rows = deliverRowsOf(), r = deliverSettings.value.remindDays
-  if (!rows.length) return <p class="empty"><b>Không còn bộ nào cần giao</b>Bộ nào bấm "Đã giao" trong hồ sơ sẽ rời khỏi đây.</p>
-  const groups: [string, typeof rows][] = [['Trễ hạn', rows.filter(x => x.d.left < 0)], ['Hạn hôm nay', rows.filter(x => x.d.left === 0)],
-    [`Sắp tới hạn (≤ ${r} ngày)`, rows.filter(x => x.d.left > 0 && x.d.left <= r)], ['Còn thời gian', rows.filter(x => x.d.left > r)]]
+  if (!rows.length) return <p class="empty"><b>Không còn cặp nào cần giao</b>Tick "Đã giao" ảnh / video trong hồ sơ, rồi bấm "Đã giao" ở đây để xong.</p>
+  const u = (x: DRow) => x.c.urgent
+  const groups: [string, DRow[]][] = [['Đã giao đủ – bấm xác nhận', rows.filter(x => x.c.allDone)], ['Trễ hạn', rows.filter(x => u(x) != null && u(x)! < 0)],
+    ['Hạn hôm nay', rows.filter(x => u(x) === 0)], [`Sắp tới hạn (≤ ${r} ngày)`, rows.filter(x => u(x) != null && u(x)! > 0 && u(x)! <= r)],
+    ['Còn thời gian', rows.filter(x => u(x) != null && u(x)! > r)]]
   return <>{groups.filter(([, g]) => g.length).map(([t, g]) => <>
-    <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} bộ</small></h2>
-    <div class="list wrows">{g.map(({ w, d }) => <DeliverRow key={w.id + d.kind} w={w} d={d} />)}</div></>)}</>
+    <h2 class={'roll' + (t === 'Trễ hạn' ? ' late' : '')}>{t}<small>{g.length} cặp</small></h2>
+    <div class="list wrows">{g.map(x => <DeliverRow key={x.w.id} w={x.w} c={x.c} />)}</div></>)}</>
 }
 
-/** One set to deliver: opens the profile; the tick marks it delivered (mails and calendar stop), with an undo. */
-function DeliverRow({ w, d }: { w: Wedding; d: { kind: 'photo' | 'video'; left: number } }) {
+/** One couple: each item's state; the final "Đã giao" works only once every item was ticked in the profile. */
+function DeliverRow({ w, c }: { w: Wedding; c: DRow['c'] }) {
   const open = () => (openWedding.value = { id: w.id })
-  if (!canEdit()) return <WeddingRow w={w} right={dPill(d)} />
-  const k = d.kind === 'photo' ? 'ảnh' : 'video'
+  const r = deliverSettings.value.remindDays
+  const lines = <span class="dlines">{c.items.map(d => d.delivered
+    ? <span class="pill done">{d.kind === 'photo' ? 'Ảnh' : 'Video'} · đã giao</span>
+    : <span class={'pill' + (d.left < 0 ? ' late' : d.left <= r ? ' due' : '')}>{d.kind === 'photo' ? 'Ảnh' : 'Video'} · {leftText(d)}</span>)}</span>
+  if (!canEdit()) return <WeddingRow w={w} right={lines} />
+  const need = c.items.length > 1 ? 'ảnh và video' : 'ảnh'
   return <div class={'item wrow has-consult' + (w.cancelled ? ' off' : '')}>
     <button class="wopen" onClick={open}><RowBody w={w} /></button>
     <span class="wside">
-      <button class="consult" aria-label={`Đánh dấu đã giao ${k} cho ${coupleName(w)}`} onClick={() => {
-        setDelivered(w.id, d.kind, true)
-        toast(`Đã giao ${k} – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDelivered(w.id, d.kind, false) })
+      <button class={'consult' + (c.allDone ? '' : ' wait')} aria-disabled={!c.allDone} aria-label={`Đánh dấu đã giao cho ${coupleName(w)}`} onClick={() => {
+        if (!c.allDone) { toast(`Tick Đã giao ${need} trong hồ sơ trước`); return }
+        setDeliverDone(w.id, true)
+        toast(`Đã giao xong – ${coupleName(w)}`, false, { label: 'Hoàn tác', run: () => setDeliverDone(w.id, false) })
       }}><ICheck size={14} />Đã giao</button>
-      {dPill(d)}
+      {lines}
     </span>
   </div>
 }

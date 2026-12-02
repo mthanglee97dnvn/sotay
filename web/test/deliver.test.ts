@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deliverCfg, tracked, LATE_MAX, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
+import { deliverCfg, tracked, LATE_MAX, coupleDeliver, deadlines, reminderFor, leftText, deliverMail, deliverEvent } from '../src/domain/deliver'
 import { emptyWedding } from '../src/domain/wedding'
 import type { Wedding } from '../src/domain/types'
 
@@ -42,6 +42,19 @@ describe('delivery deadlines', () => {
     expect(leftText({ kind: 'photo', due: '', left: 0 })).toBe('hạn hôm nay')
     expect(leftText({ kind: 'photo', due: '', left: -2 })).toBe('trễ 2 ngày')
     expect(leftText({ kind: 'photo', due: '', left: -2, delivered: new Date(2026, 11, 3, 10).getTime() })).toBe('Đã giao 03/12')
+  })
+  it('one entry per couple: waits for every item, then for the final confirmation', () => {
+    const c = deliverCfg({ deliverSince: '2026-11-01' })
+    const open = coupleDeliver(w(), c, '2026-12-02')
+    expect([open.inList, open.allDone, open.urgent, open.items.map(d => d.kind)]).toEqual([true, false, 2, ['photo', 'video']])
+    const photoDone = coupleDeliver(w({ photo: { link: '', history: [], deliveredAt: 5 } }), c, '2026-12-02')
+    expect([photoDone.inList, photoDone.allDone, photoDone.urgent]).toEqual([true, false, 17])
+    const both = w({ photo: { link: '', history: [], deliveredAt: 5 }, video: { link: '', history: [], deliveredAt: 6 } })
+    expect([coupleDeliver(both, c, '2026-12-02').inList, coupleDeliver(both, c, '2026-12-02').allDone]).toEqual([true, true])
+    expect(coupleDeliver({ ...both, deliverDone: 7 }, c, '2026-12-02').inList).toBe(false)   // confirmed
+    expect(coupleDeliver(w(), deliverCfg({ deliverSince: '2026-12-20' }), '2026-12-02').inList).toBe(false)   // before the start day
+    expect(coupleDeliver(w({ date: '2026-12-10' }), c, '2026-12-02').inList).toBe(false)   // not held yet
+    expect(coupleDeliver(w({ cancelled: true }), c, '2026-12-02').inList).toBe(false)
   })
   it('writes the reminder mail', () => {
     expect(deliverMail(w(), 'photo', '2026-12-04', '2026-12-02', 'Hiếu Trần')).toEqual({

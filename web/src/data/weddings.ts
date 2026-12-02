@@ -66,7 +66,12 @@ export const weddingById = (id: string | null | undefined) => id ? weddings.valu
 
 /** Hạn bàn giao: mark a set delivered (or undo). Saved at once; merge keeps the link and history. */
 export const setDelivered = (id: string, kind: 'photo' | 'video', on: boolean) =>
-  guardedWrite(setDoc(doc(col(), id), { [kind]: { deliveredAt: on ? Date.now() : deleteField() }, updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))
+  guardedWrite(setDoc(doc(col(), id), { [kind]: { deliveredAt: on ? Date.now() : deleteField() },
+    // Unticking an item reopens the couple in Cần bàn giao.
+    ...(on ? {} : { deliverDone: deleteField() }), updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))
+/** The final "Đã giao" for a couple (every item already delivered): it leaves Cần bàn giao. */
+export const setDeliverDone = (id: string, on: boolean) =>
+  guardedWrite(setDoc(doc(col(), id), { deliverDone: on ? Date.now() : deleteField(), updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))
 /** Who edits this set (a Chấm công person), or nobody. */
 export const setAssignee = (id: string, kind: 'photo' | 'video', p: { id: string; name: string } | null) =>
   guardedWrite(setDoc(doc(col(), id), { [kind === 'photo' ? 'photoBy' : 'videoBy']: p ?? deleteField(), updatedAt: Date.now(), serverAt: serverTimestamp() }, { merge: true }))

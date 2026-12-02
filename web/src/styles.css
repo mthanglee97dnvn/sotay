@@ -415,3 +415,6 @@ span.consult, .wrow span.consult { cursor: inherit; min-height: 0; min-width: 0;
 .monthhead .grow { text-align: left; }
 h2.roll.late { color: var(--late); }
 @media (prefers-reduced-motion: reduce) { .monthhead svg { transition: none !important; } }
+.wrow .dlines { display: grid; justify-items: end; gap: 2px; }
+.wrow .pill.done { color: var(--muted); font-weight: 500; }
+.wrow .consult.wait { opacity: .4; border-style: dashed; }

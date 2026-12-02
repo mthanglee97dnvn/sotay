@@ -780,15 +780,20 @@ with sync_playwright() as p:
             return g
         g = open_as('admin@test.vn')
         card = g.get_by_role('button', name=re.compile('Cần bàn giao'))
-        expect(card).to_contain_text('8')            # 3 here + the shared seed's past weddings
-        expect(card).to_contain_text('3 bộ trễ hạn')
+        expect(card).to_contain_text('cặp trễ hạn')
         card.click()
         lst = g.locator('main')
         expect(g.locator('h2', has_text='Trễ hạn')).to_be_visible()
-        expect(lst).to_contain_text('Ảnh · còn 2 ngày')
-        expect(lst).to_contain_text('Ảnh · trễ 2 ngày')
-        expect(lst).to_contain_text('Video · còn 17 ngày')
-        lst.locator('.wrow', has_text='Văn Thương').first.click()
+        row = lst.locator('.wrow', has_text='Văn Thương')
+        expect(row).to_have_count(1)                       # one row per couple
+        expect(row).to_contain_text('Ảnh · còn 2 ngày')
+        expect(row).to_contain_text('Video · còn 17 ngày')
+        expect(lst.locator('.wrow', has_text='Hảo')).to_contain_text('Ảnh · trễ 2 ngày')
+        done = g.get_by_role('button', name='Đánh dấu đã giao cho Thanh Huyền & Văn Thương')
+        expect(done).to_have_attribute('aria-disabled', 'true')   # photo and video not ticked yet
+        done.click(force=True)   # a tap still explains what is missing
+        expect(g.get_by_text('Tick Đã giao ảnh và video trong hồ sơ trước')).to_be_visible()
+        row.locator('.wopen').click()
         sel = g.get_by_label('Người chỉnh ảnh')
         expect(sel.locator('option')).to_have_count(2)   # Chưa chia + the visible person
         sel.select_option(label='Hiếu Trần'); g.wait_for_timeout(250)
@@ -799,25 +804,28 @@ with sync_playwright() as p:
         sel.select_option(label='Chưa chia'); g.wait_for_timeout(250)
         assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") is None
         g.get_by_role('button', name='Đóng').click()
-        expect(lst).not_to_contain_text('Ảnh · còn 2 ngày')
-        # tick right in the list: the set leaves it, with an undo
-        tick = g.get_by_role('button', name='Đánh dấu đã giao ảnh cho Hảo & Vy')
-        tick.click(); g.wait_for_timeout(250)
-        assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dl').photo.deliveredAt"), (int, float))
-        expect(tick).to_have_count(0)
+        expect(row).to_contain_text('Ảnh · đã giao')
+        expect(done).to_have_attribute('aria-disabled', 'true')   # video still open
+        row.locator('.wopen').click()
+        g.get_by_role('button', name='Đã giao video', exact=True).click(); g.wait_for_timeout(250)
+        g.get_by_role('button', name='Đóng').click()
+        expect(done).to_have_attribute('aria-disabled', 'false')
+        done.click(); g.wait_for_timeout(250)
+        assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').deliverDone"), (int, float))
+        expect(row).to_have_count(0)                       # confirmed: leaves the list
         g.get_by_role('button', name='Hoàn tác').click(); g.wait_for_timeout(250)
-        assert 'deliveredAt' not in g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dl').photo")
-        expect(tick).to_be_visible()
+        assert 'deliverDone' not in g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv')")
+        expect(row).to_have_count(1)
         card.click()   # tap again: back to the calendar
         expect(g.locator('h2', has_text='Trễ hạn')).to_have_count(0)
         g.close()
-        g = open_as('xem@test.vn')   # view-only: no tick
+        g = open_as('xem@test.vn')   # view-only: no button
         g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
-        expect(g.get_by_role('button', name='Đánh dấu đã giao ảnh cho Hảo & Vy')).to_have_count(0)
+        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_have_count(0)
         g.close()
         g = open_as('vo@test.vn')
         g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
-        expect(g.get_by_role('button', name='Đánh dấu đã giao ảnh cho Hảo & Vy')).to_be_visible()
+        expect(g.get_by_role('button', name='Đánh dấu đã giao cho Hảo & Vy')).to_be_visible()
         g.locator('.wrow', has_text='Hảo').first.locator('.wopen').click()
         expect(g.get_by_label('Người chỉnh ảnh')).to_have_count(0)
         expect(g.locator('.deliver')).to_contain_text('Người chỉnh ảnh: chưa chia')
