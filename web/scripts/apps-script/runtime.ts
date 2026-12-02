@@ -1,9 +1,12 @@
 // Runs inside Google Apps Script (V8). Bundled into tools/apps-script/Code.gs.
 import { buildEmail } from '../../src/domain/notify'
 import { answersSig } from '../../src/domain/invite'
+import { deadlines, deliverCfg, deliverEvent, deliverMail, reminderFor, tracked, LATE_MAX } from '../../src/domain/deliver'
+import { addDays, todayVN } from '../../src/domain/vn-date'
+import type { Org, Wedding } from '../../src/domain/types'
 import { entryMail, monthOf, monthTotals, paidMail, reportMail, type PayConfig, type PayEntry, type PayRow } from '../../src/domain/payroll'
 
-declare const ScriptApp: any, UrlFetchApp: any, MailApp: any, Session: any, Logger: any, LockService: any, CacheService: any, PropertiesService: any
+declare const CalendarApp: any, ScriptApp: any, UrlFetchApp: any, MailApp: any, Session: any, Logger: any, LockService: any, CacheService: any, PropertiesService: any
 
 const DB = 'https://firestore.googleapis.com/v1/projects/sotay-mthanglee/databases/(default)/documents'
 
@@ -55,7 +58,7 @@ export function kiemTraPhieu() {
         where: { fieldFilter: { field: { fieldPath: 'submittedAt' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
       },
       })
-    } catch (e) { try { kiemTraCong(props) } catch (c) { Logger.log(String(c)) } throw e }
+    } catch (e) { for (const f of [kiemTraCong, kiemTraGiao]) try { f(props) } catch (c) { Logger.log(String(c)) } throw e }
     const to = Session.getEffectiveUser().getEmail()
     let failed = 0
     for (const row of rows || []) {
@@ -80,6 +83,7 @@ export function kiemTraPhieu() {
     // Chấm công mails don't wait on the forms: a form that keeps failing must not hold them back.
     let congError = ''
     try { kiemTraCong(props) } catch (e) { congError = String(e) }
+    try { kiemTraGiao(props) } catch (e) { congError = [congError, String(e)].filter(Boolean).join('. ') }
     if (failed) throw new Error(`Có ${failed} phiếu chưa báo được, lần sau sẽ thử lại` + (congError ? `. ${congError}` : ''))
     props.setProperty('lastCheck', startedAt.toISOString())
     if (congError) throw new Error(congError)
@@ -181,4 +185,124 @@ export function guiThu() {
   const mail = buildEmail({ kind: 'Cưới', answers: { bride: 'Lan', groom: 'Minh', date: '2027-02-15', phoneGroom: '0905 000 000', tArrive: '08:00' } })!
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[Thử] ' + mail.subject, body: mail.body, name: 'Sổ Tay MThanglee' })
   Logger.log('Đã gửi email thử.')
+}
+
+// ===== Hạn bàn giao: reminder mails each morning, and one Google Calendar event per open deadline =====
+const GIAO_MARGIN_MS = 2 * 60 * 1000
+const GIAO_RETRY_MS = 60 * 60 * 1000
+const EV = 'giaoEv:'
+const vnHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(d))
+const shortHash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+
+function queryWeddings(filters: Filter[]): Wedding[] {
+  return (call(`${ORG_DOCS}:runQuery`, 'post', {
+    structuredQuery: { from: [{ collectionId: 'weddings' }], where: filters.length > 1 ? { compositeFilter: { op: 'AND', filters } } : filters[0] },
+  }) || []).filter((r: any) => r.document).map((r: any) => ({ ...(decode({ mapValue: { fields: r.document.fields } }) as Wedding), id: String(r.document.name).split('/weddings/')[1] }))
+}
+
+/** Each morning (first run from 07:00): mail due reminders and bring the calendar in line.
+ *  Every minute: re-check the calendar for weddings changed since the last run, or all of them when the day
+ *  settings changed (no mails). A failed morning run is retried at most hourly, so a lasting error can't burn
+ *  the free plan's reads or resend mails every minute. */
+function kiemTraGiao(props: any) {
+  const orgD = call(ORG_DOCS, 'get', undefined, true)
+  if (!orgD) return
+  const org = decode({ mapValue: { fields: orgD.fields } }) as Org
+  const cfg = deliverCfg(org)
+  const now = new Date(), today = todayVN(now), nowIso = now.toISOString()
+  const retryAt = Number(props.getProperty('giaoRetry') || 0)
+  const daily = props.getProperty('giaoDay') !== today && vnHour(now) >= 7 && now.getTime() - retryAt >= GIAO_RETRY_MS
+  let since = cfg.since
+  if (!since) {
+    if (!daily) return
+    // First morning: from today on only. Older sets have no delivered mark and would all look late.
+    since = today
+    call(`${ORG_DOCS}?updateMask.fieldPaths=deliverSince`, 'patch', { fields: { deliverSince: { stringValue: today } } })
+  }
+  const cfgSig = [cfg.photoDays, cfg.videoDays, cfg.remindDays].join('/')
+  const resync = !daily && !!props.getProperty('giaoCfg') && props.getProperty('giaoCfg') !== cfgSig
+  const mark = props.getProperty('giaoMark')
+  const windowFrom = addDays(today, -(Math.max(cfg.photoDays, cfg.videoDays) + LATE_MAX))
+  let ws: Wedding[]
+  if (daily || resync) {
+    ws = queryWeddings([rangeFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: windowFrom }), rangeFilter('date', 'LESS_THAN_OR_EQUAL', { stringValue: today })])
+  } else {
+    if (!mark) { props.setProperty('giaoMark', nowIso); return }
+    ws = queryWeddings([rangeFilter('serverAt', 'GREATER_THAN', { timestampValue: new Date(Date.parse(mark) - GIAO_MARGIN_MS).toISOString() })])
+    if (!ws.length) { props.setProperty('giaoMark', nowIso); return }
+  }
+  const cfgDoc = call(`${ORG_DOCS}/payrollConfig/main`, 'get', undefined, true)
+  const people = cfgDoc ? (decode({ mapValue: { fields: cfgDoc.fields } }) as PayConfig).people || [] : []
+  const owner = String(Session.getEffectiveUser().getEmail() || '').toLowerCase()
+  const emailOf = (by?: { id: string }) => { const p = by && people.find(x => x.id === by.id && !x.hidden); return p?.email?.trim().toLowerCase() || '' }
+  // Only today's marks matter (one mail per set per day), so the list stays small.
+  const prevSent: Record<string, string> = JSON.parse(props.getProperty('giaoSent') || '{}')
+  const sent: Record<string, string> = {}
+  for (const [k, d] of Object.entries(prevSent)) if (d === today) sent[k] = d
+  const saveSent = () => props.setProperty('giaoSent', JSON.stringify(sent))
+  // One property per event (a single list would pass the 9KB property limit at a busy time).
+  const evGet = (key: string): { id: string; sig: string } | null => { const v = props.getProperty(EV + key); return v ? JSON.parse(v) : null }
+  const cal = CalendarApp.getDefaultCalendar()
+  const seen: Record<string, boolean> = {}
+  let failed = 0
+
+  const syncEvent = (key: string, want: null | { title: string; description: string; date: string; guest: string }) => {
+    const cur = evGet(key)
+    if (!want) {
+      if (cur) { const ev = cal.getEventById(cur.id); if (ev) ev.deleteEvent(); props.deleteProperty(EV + key) }
+      return
+    }
+    const sig = shortHash([want.title, want.date, want.guest, want.description, cfg.remindDays].join('|'))
+    if (cur && cur.sig === sig) return
+    const day = new Date(want.date + 'T00:00:00+07:00')
+    let ev = cur ? cal.getEventById(cur.id) : null
+    if (ev) {
+      ev.setTitle(want.title); ev.setDescription(want.description); ev.setAllDayDate(day)
+      for (const g of ev.getGuestList()) if (g.getEmail() !== want.guest) ev.removeGuest(g.getEmail())
+      if (want.guest && !ev.getGuestList().some((g: any) => g.getEmail() === want.guest)) ev.addGuest(want.guest)
+    } else {
+      ev = cal.createAllDayEvent(want.title, day, { description: want.description, guests: want.guest, sendInvites: true })
+      // Remember it at once (unfinished sig): if anything below fails, the next run updates this event instead of making another.
+      props.setProperty(EV + key, JSON.stringify({ id: ev.getId(), sig: '' }))
+    }
+    ev.removeAllReminders(); ev.addPopupReminder(cfg.remindDays * 24 * 60)
+    props.setProperty(EV + key, JSON.stringify({ id: ev.getId(), sig }))
+  }
+
+  for (const w of ws) {
+    const live = !w.cancelled && !w.hidden && !w.purged && !!w.date
+    const list = live ? deadlines(w, cfg, today) : []
+    for (const kind of ['photo', 'video'] as const) {
+      const key = `${w.id}:${kind}`
+      seen[key] = true
+      const d = list.find(x => x.kind === kind)
+      const open = !!d && tracked(d, today, since)
+      const by = kind === 'photo' ? w.photoBy : w.videoBy, ed = emailOf(by)
+      try {
+        if (daily && open) {
+          const r = reminderFor(d!.due, today, cfg.remindDays)
+          if (r && sent[key] !== today) {
+            const m = deliverMail(w, kind, d!.due, today, by?.name, ed ? by?.name : '')
+            MailApp.sendEmail({ to: [owner, ed].filter((x, i, a) => x && a.indexOf(x) === i).join(','), subject: m.subject, body: m.body, name: 'MThanglee Studio' })
+            sent[key] = today; saveSent()
+          }
+        }
+        const ev = deliverEvent(w, kind, d ? d.due : '')
+        syncEvent(key, open && w.date <= today ? { ...ev, guest: ed && ed !== owner ? ed : '' } : null)
+      } catch (e) { failed++; Logger.log('Lỗi hạn bàn giao ' + key + ': ' + e) }
+    }
+  }
+  if (daily || resync) {
+    // Events whose wedding left the window (moved, deleted, too late): not wanted any more.
+    for (const p of Object.keys(props.getProperties())) if (p.startsWith(EV) && !seen[p.slice(EV.length)])
+      try { syncEvent(p.slice(EV.length), null) } catch (e) { failed++; Logger.log('Lỗi xoá lịch ' + p + ': ' + e) }
+  }
+  if (daily) saveSent()
+  if (failed) {
+    if (daily) props.setProperty('giaoRetry', String(now.getTime()))
+    throw new Error(`Có ${failed} việc hạn bàn giao chưa xong, lần sau sẽ thử lại`)
+  }
+  if (daily) { props.setProperty('giaoDay', today); props.setProperty('giaoRetry', '0') }
+  props.setProperty('giaoCfg', cfgSig)
+  props.setProperty('giaoMark', nowIso)
 }

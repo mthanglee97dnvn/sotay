@@ -1,6 +1,7 @@
 import { signal, computed } from '@preact/signals'
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, type User } from 'firebase/auth'
 import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { deliverCfg } from '../domain/deliver'
 import { app, ORG } from '../firebase'
 import { db } from '../db'
 import { lower, roleOf, setRoleLocal, writeErrorMessage } from '../domain/roles'
@@ -67,5 +68,8 @@ export function setRole(email: string, r: 'editor' | 'viewer' | null) {
     guardedWrite(updateDoc(orgRef(), { roles: next.roles }))
   } catch (e) { toast((e as Error).message, true) }
 }
+export const deliverSettings = computed(() => deliverCfg((o => o && o !== 'loading' ? o : {})(orgDoc.value)))
+export const setDeliverDays = (k: 'deliverPhotoDays' | 'deliverVideoDays' | 'deliverRemindDays', n: number) =>
+  guardedWrite(updateDoc(orgRef(), { [k]: Math.max(1, Math.min(k === 'deliverRemindDays' ? 28 : 90, Math.round(n))) }))
 export const setLeadDays = (n: number) => guardedWrite(updateDoc(orgRef(), { consultLeadDays: Math.max(1, Math.min(180, Math.round(n))) }))
 export const setFramevisCal = (id: string) => guardedWrite(updateDoc(orgRef(), { framevisCalId: id.trim() }))

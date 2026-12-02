@@ -235,6 +235,8 @@ with sync_playwright() as p:
     def cal_sync():
         expect(a.get_by_text('Đã đồng bộ')).to_be_visible(timeout=8000)
         expect(a.get_by_text('Bảo Duyên & Xuân Bách')).to_have_count(1)
+        synced = a.evaluate("() => [...window.__store.entries()].filter(([k, v]) => k.includes('/weddings/') && v.source).map(([k, v]) => v.serverAt)")
+        assert synced and all(isinstance(x, (int, float)) for x in synced), synced   # the mail script notices calendar changes
         expect(a.get_by_role('button', name='Cần hẹn tư vấn')).to_contain_text('1')  # the đính hôn is today: no longer counted
     check('admin: calendar bookings become profiles once', cal_sync)
     def cal_readonly():
@@ -764,6 +766,43 @@ with sync_playwright() as p:
         g.screenshot(path='/tmp/payroll-report.png')
         g.close()
     check('Chấm công: Gửi báo cáo asks first, records the request, and needs an email', payroll_report)
+    def deliver_ui():
+        seed = dict(SEED)
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'h', 'name': 'Hiếu Trần', 'email': 'h@x.vn'}, {'id': 'x', 'name': 'Ẩn', 'hidden': True}], 'items': []}
+        seed['orgs/mthanglee'] = {**seed['orgs/mthanglee'], 'deliverSince': d(-5)}
+        k, w = W('dv', bride='Thanh Huyền', groom='Văn Thương', date=d(-8)); seed[k] = w
+        k, w = W('dl', bride='Hảo', groom='Vy', date=d(-12), hasVideo=False); seed[k] = w
+        def open_as(user):
+            g = b.new_page(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Ho_Chi_Minh')
+            g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+            g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'{user}'}}; localStorage.setItem('sotay2-tab','upcoming')")
+            g.goto(BASE)
+            return g
+        g = open_as('admin@test.vn')
+        lst = g.locator('h2', has_text='Cần bàn giao').locator('xpath=following-sibling::div[1]')
+        expect(lst).to_contain_text('Ảnh · còn 2 ngày')
+        expect(lst).to_contain_text('Ảnh · trễ 2 ngày')
+        expect(lst).to_contain_text('Video · còn 17 ngày')
+        lst.locator('.wrow', has_text='Văn Thương').first.click()
+        sel = g.get_by_label('Người chỉnh ảnh')
+        expect(sel.locator('option')).to_have_count(2)   # Chưa chia + the visible person
+        sel.select_option(label='Hiếu Trần'); g.wait_for_timeout(250)
+        assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") == {'id': 'h', 'name': 'Hiếu Trần'}
+        g.get_by_role('button', name='Đã giao ảnh').click(); g.wait_for_timeout(250)
+        assert isinstance(g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photo.deliveredAt"), (int, float))
+        expect(g.locator('.deliver')).to_contain_text('Đã giao 17/11')
+        sel.select_option(label='Chưa chia'); g.wait_for_timeout(250)
+        assert g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/dv').photoBy") is None
+        g.get_by_role('button', name='Đóng').click()
+        expect(lst).not_to_contain_text('Ảnh · còn 2 ngày')
+        g.close()
+        g = open_as('vo@test.vn')
+        g.locator('.wrow', has_text='Hảo').first.click()
+        expect(g.get_by_label('Người chỉnh ảnh')).to_have_count(0)
+        expect(g.locator('.deliver')).to_contain_text('Người chỉnh ảnh: chưa chia')
+        expect(g.get_by_role('button', name='Đã giao ảnh')).to_be_visible()
+        g.close()
+    check('Hạn bàn giao: list, assign (admin), mark delivered (editors too)', deliver_ui)
     def payroll_email():
         seed = dict(SEED)
         seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'p1', 'name': 'Linh'}], 'items': [{'id': 'i3', 'name': 'X', 'price': 600000}]}
@@ -984,6 +1023,7 @@ with sync_playwright() as p:
         assert msgs and 'Không khôi phục được' in msgs[0] and 'Google Lịch' in msgs[0], msgs
         c = g.evaluate("() => window.__store.get('orgs/mthanglee/weddings/hc')")
         assert c and c.get('purged') is True and not c.get('bride') and not c.get('notes'), c
+        assert isinstance(c.get('serverAt'), (int, float)), c
         assert c['source']['eventId'] == 'ev-hc', c
         assert g.evaluate("() => window.__store.get('invites/HCtokenHCtokenHCtokenHCtokenHC12')") is None, 'form link removed'
         g.locator('[data-hid="hm"]').get_by_role('button', name='Xoá hẳn').click(); g.wait_for_timeout(250)

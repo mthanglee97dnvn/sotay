@@ -1,17 +1,19 @@
 import { useState } from 'preact/hooks'
-import { weddings, saveWedding, deleteWedding, visibleWeddings } from '../data/weddings'
-import { canEdit, myEmail, leadDays } from '../data/org'
+import { weddings, saveWedding, deleteWedding, visibleWeddings, setDelivered, setAssignee } from '../data/weddings'
+import { canEdit, isAdmin, myEmail, leadDays, deliverSettings } from '../data/org'
 import { fieldsFor, TIME_KEYS, makeupDoneBy, normClock, inputProps } from '../domain/ceremony'
 import { emptyWedding, siblingDraft, channelUrl, CHANNELS, diffPatch } from '../domain/wedding'
 import { consultDue, consultMessage } from '../domain/consult'
-import { daysUntil, dmy, dateLong } from '../domain/vn-date'
+import { daysUntil, dmy, dateLong, todayVN } from '../domain/vn-date'
 import { KINDS, coupleName, type Wedding, type Kind, type TimeKey } from '../domain/types'
 import { Sheet } from './Shell'
 import { openWedding, copyText } from './sheets'
 import { toast } from './toast'
-import { ICopy, IChat } from './icons'
+import { ICopy, IChat, ICheck } from './icons'
 import { WeddingRow, Names } from './Upcoming'
 import type { ComponentChildren } from 'preact'
+import { deadlines, leftText, whoLabel, type DKind } from '../domain/deliver'
+import { payConfig } from '../data/payroll'
 
 const isTime = (k: string): k is TimeKey => (TIME_KEYS as readonly string[]).includes(k)
 
@@ -47,6 +49,7 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
         {d.date && <div class="when">{dateLong(d.date)}</div>}
       </div>}
       {d.id && d.date && <ConsultBlock w={d} onDone={v => { setD({ ...d, consultDone: v }); setBase({ ...base, consultDone: v }); saveWedding({ id: d.id, consultDone: v }) }} />}
+      {d.id && d.date && <DeliverBlock w={d} onChange={patch => { setD({ ...d, ...patch }); setBase({ ...base, ...patch }) }} />}
       {d.id && extra?.(d)}
       {fromCal && <p class="muted small m0">Lịch trình lấy từ {d.source!.cal === 'primary' ? 'Google Lịch' : 'Framevis'}. Sửa trên Framevis / Google Lịch, Sổ Tay sẽ tự cập nhật.</p>}
       <div class="card grid2">
@@ -98,5 +101,34 @@ function ConsultBlock({ w, onDone }: { w: Wedding; onDone: (v: boolean) => void 
       <button class="btn sm" onClick={() => onDone(true)}>Đã tư vấn</button>
     </div>}
     {w.consultDone && canEdit() && <button class="btn ghost sm" onClick={() => onDone(false)}>Bỏ đánh dấu đã tư vấn</button>}
+  </div>
+}
+
+/** Hạn bàn giao: each set's deadline, who edits it (admin assigns) and the delivered mark (anyone who can edit). Saved at once. */
+function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Wedding>) => void }) {
+  const cfg = deliverSettings.value
+  const people = payConfig.value.people.filter(p => !p.hidden)
+  return <div class="card stack deliver">
+    <div class="sec m0">Bàn giao</div>
+    {deadlines(w, cfg, todayVN()).map(dl => {
+      const byKey = dl.kind === 'photo' ? 'photoBy' : 'videoBy', by = w[byKey], k = dl.kind === 'photo' ? 'ảnh' : 'video'
+      const state = dl.delivered ? '' : dl.left < 0 ? ' late' : dl.left <= cfg.remindDays ? ' due' : ''
+      const mark = (on: boolean) => { setDelivered(w.id, dl.kind, on); const p = { ...w[dl.kind] }; if (on) p.deliveredAt = Date.now(); else delete p.deliveredAt; onChange({ [dl.kind]: p }) }
+      const assign = (pid: string) => { const p = people.find(x => x.id === pid); const v = p ? { id: p.id, name: p.name } : null; setAssignee(w.id, dl.kind, v); onChange({ [byKey]: v ?? undefined }) }
+      return <div class="dl" key={dl.kind}>
+        <div><b>Hạn giao {k}: {dl.due.slice(8, 10)}/{dl.due.slice(5, 7)}</b> <span class={'sub' + state}>· {leftText(dl)}</span></div>
+        {isAdmin()
+          ? <label class="field"><span>{whoLabel(dl.kind as DKind)}</span>
+              <select value={by?.id || ''} onChange={e => assign((e.target as HTMLSelectElement).value)}>
+                <option value="">Chưa chia</option>
+                {people.map(p => <option value={p.id}>{p.name}</option>)}
+                {by && !people.some(p => p.id === by.id) && <option value={by.id}>{by.name}</option>}
+              </select></label>
+          : <div class="small">{whoLabel(dl.kind as DKind)}: {by?.name || 'chưa chia'}</div>}
+        {canEdit() && (dl.delivered
+          ? <button class="btn ghost sm" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
+          : <button class="btn sm" onClick={() => mark(true)}><ICheck size={16} />Đã giao {k}</button>)}
+      </div>
+    })}
   </div>
 }
