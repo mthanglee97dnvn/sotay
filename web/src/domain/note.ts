@@ -28,7 +28,10 @@ export function timelineNote(w: Wedding): string {
     isEngage ? '' : line('Giờ rước dâu từ nhà gái về nhà trai', t('tRuoc'))])
   const bride = isParty ? '' : section('Nhà gái', [
     line('Địa chỉ', w.addrBride), line('SĐT', w.phoneBride),
-    line('Giờ makeup buổi sáng', withCrew(t('tMakeup'), derived(w, 'tCrewBride')))])
+    // When makeup starts (if the couple gave it), and when it must be finished with the ekip's arrival: the deadline
+    // and the ekip time come from trình lễ, so they are written even when no start time was given.
+    line('Giờ cô dâu bắt đầu makeup', t('tMakeup')),
+    line('Giờ cô dâu makeup xong', withCrew(h(derived(w, 'tMakeupDone')), derived(w, 'tCrewBride')))])
   const rest = isEngage ? '' : section('Nhà hàng', [
     line('Tên nhà hàng', w.addrRest),
     line('Giờ đón khách', withCrew(t('tWelcome'), isParty ? derived(w, 'tMakeupDone') : '')),

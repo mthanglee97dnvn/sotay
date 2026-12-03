@@ -19,7 +19,9 @@ NGÀY dd/mm
 * Nhà gái
 - Địa chỉ : …
 - SĐT : …
-- Giờ makeup buổi sáng : 3h30 (6h15 Ekip có mặt)
+- Giờ cô dâu bắt đầu makeup : 3h30
+- Giờ cô dâu makeup xong : 6h30 (6h15 Ekip có mặt)
+  (03/12/2026: tách làm 2 dòng; dòng "makeup xong" luôn có khi có giờ trình lễ, kể cả khi khách không ghi giờ bắt đầu makeup)
 (blank)
 * Nhà hàng
 - Tên nhà hàng : …
