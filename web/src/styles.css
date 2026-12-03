@@ -64,7 +64,9 @@ input, textarea { caret-color: var(--accent); }
 .nav button { position: relative; height: var(--nav-h); border: 0; background: none; display: grid; place-items: center; gap: 2px; font-size: var(--fs-xs); color: var(--muted); cursor: pointer; padding: var(--sp-2) 0; }
 .nav button svg { width: 24px; height: 24px; }
 .nav button[aria-current="page"] { color: var(--ink); font-weight: 600; }
-.nav button[aria-current="page"]::after { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; background: var(--ink); }
+/* One bar for the current tab, on the nav itself, so it can slide between tabs. */
+.nav::after { content: ""; position: absolute; top: 0; left: calc(100% / var(--tn, 6) * .3); width: calc(100% / var(--tn, 6) * .4); height: 2px; background: var(--ink); transform: translateX(calc(var(--ti, 0) * 250%)); }
+.nav[style*="--ti: -1"]::after, .nav[style*="--ti:-1"]::after { display: none; }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--late); color: var(--on-warn); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; display: inline-grid; place-items: center; }
 
 /* FAB + menu */
@@ -475,3 +477,41 @@ h2.roll.late { color: var(--late); }
   :is(.bigcard, .btn, .wopen, .consult, .monthhead, .hero, .backlink, button.wrow):active { transform: scale(.97); transition-duration: .08s; }
 }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* ---- Nút: icon diễn đúng việc nó làm (03/12/2026). Chỉ transform/opacity/stroke; tắt khi giảm chuyển động. ---- */
+.swipe-del { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ic-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1 } to { stroke-dasharray: 1; stroke-dashoffset: 0 } }
+  @keyframes ic-pop { 0% { transform: scale(1) } 30% { transform: scale(.78) } 65% { transform: scale(1.14) } 100% { transform: scale(1) } }
+  .ic-draw { animation: ic-draw .45s cubic-bezier(.4, 0, .2, 1); }
+  /* Tabs: the chosen icon squeezes, pops and redraws itself; the bar slides over. */
+  .nav::after { transition: transform .45s var(--spring); }
+  .nav button[aria-current="page"] svg { animation: ic-pop .5s var(--spring); }
+  .nav button[aria-current="page"] svg path { animation: ic-draw .6s cubic-bezier(.4, 0, .2, 1); }
+  /* +: turns into × with a spring; the menu pops up one by one from the button. */
+  .fab svg { transition: transform .5s var(--spring); }
+  .fab[aria-expanded="true"] svg { transform: rotate(135deg); }
+  .fabmenu button { animation: fab-in .38s var(--spring) both; transform-origin: right bottom; }
+  .fabmenu button:nth-last-child(2) { animation-delay: .04s; } .fabmenu button:nth-last-child(3) { animation-delay: .08s; } .fabmenu button:nth-last-child(4) { animation-delay: .12s; }
+  @keyframes fab-in { from { opacity: 0; transform: translateY(14px) scale(.86) } }
+  /* Light/dark: the new symbol spins in (sun rays fold into the moon and back). */
+  .themebtn svg { animation: theme-in .6s var(--spring); }
+  @keyframes theme-in { from { opacity: 0; transform: rotate(-120deg) scale(.4) } }
+  /* Sync: spins while busy (above); when done the arrows become a tick that draws itself. */
+  .syncbtn.done svg { animation: ic-pop .5s var(--spring); }
+  .syncbtn.done svg path { animation: ic-draw .5s cubic-bezier(.4, 0, .2, 1); }
+  /* Đã tư vấn / Đã giao: the tick draws itself as the button changes. */
+  .consult.done svg, .btn .ic-ok { animation: ic-pop .45s var(--spring); }
+  .consult.done svg path { animation: ic-draw .45s cubic-bezier(.4, 0, .2, 1) .05s both; }
+  /* Remove: the bin lid pops open as Xoá appears (swipe) or on hover. */
+  .lid { transform-box: fill-box; transform-origin: 100% 100%; transition: transform .35s var(--spring); }
+  .swipe.open .swipe-del .lid { animation: lid .7s var(--spring) .12s; }
+  .hidebtn:hover .lid, .hidebtn:focus-visible .lid { transform: rotate(-22deg) translateY(-1px); }
+  @keyframes lid { 40% { transform: rotate(-28deg) translateY(-2px) } }
+  /* Ripple from the touch point. */
+  /* Never touch position on the FAB (fixed) or nav buttons (already relative): only give static ones a box to clip to. */
+  :where(.btn, .consult, .bigcard, .swipe-del).rip { position: relative; }
+  .rip { overflow: hidden; }
+  .rip::before { content: ""; position: absolute; left: var(--rx); top: var(--ry); width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: currentColor; opacity: .16; transform: scale(0); animation: rip .6s cubic-bezier(.2, .8, .2, 1) forwards; pointer-events: none; }
+  @keyframes rip { to { transform: scale(var(--rs, 20)); opacity: 0 } }
+}

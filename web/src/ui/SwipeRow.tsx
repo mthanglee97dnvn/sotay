@@ -6,7 +6,7 @@ import { hideWedding, unhideWedding } from '../data/weddings'
 import { canEdit } from '../data/org'
 import { coupleName } from '../domain/types'
 import { toast } from './toast'
-import { ITrash } from './icons'
+import { ITrashLid } from './icons'
 
 const REVEAL = 88
 /** The one row whose Xoá action is open (one at a time). */
@@ -58,11 +58,11 @@ export function SwipeRow({ w, children }: { w: Wedding; children: ComponentChild
     set(0, true)
   }
   return <div class={'swipe' + (open ? ' open' : '')} data-wid={w.id}>
-    <div class="swipe-act" aria-hidden={!open}><button class="swipe-del" tabIndex={open ? 0 : -1} onClick={() => hide(w)}>Xoá</button></div>
+    <div class="swipe-act" aria-hidden={!open}><button class="swipe-del" tabIndex={open ? 0 : -1} onClick={() => hide(w)}><ITrashLid size={20} />Xoá</button></div>
     <div class="swipe-front" ref={front} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onClickCapture={e => { if (g.current.swiped) { g.current.swiped = false; e.stopPropagation(); e.preventDefault() } else if (open) { openId.value = null; e.stopPropagation(); e.preventDefault() } }}>
       {children}
     </div>
-    <button class="hidebtn" aria-label={`Ẩn ${coupleName(w)} khỏi Sổ Tay`} onClick={() => hide(w)}><ITrash size={18} /></button>
+    <button class="hidebtn" aria-label={`Ẩn ${coupleName(w)} khỏi Sổ Tay`} onClick={() => hide(w)}><ITrashLid size={18} /></button>
   </div>
 }

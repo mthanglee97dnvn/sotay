@@ -34,7 +34,7 @@ export function Shell(p: { children: ComponentChildren; badges: Partial<Record<T
         <button ref={fabRef} class="fab" aria-label="Thêm mới" aria-expanded={open} aria-controls="fabmenu" onClick={() => setOpen(!open)}><IPlus size={26} /></button>
       </aside>
     </>}
-    <nav class="nav" aria-label="Chuyển mục">
+    <nav class="nav" aria-label="Chuyển mục" style={{ '--tn': items.length, '--ti': items.findIndex(([t]) => t === tab.value) }}>
       {items.map(([t, label, I, full]) => <button aria-current={tab.value === t ? 'page' : undefined} aria-label={full} onClick={() => go(t)}>
         <span style="position:relative"><I />{!!p.badges[t] && <span class="badge navbadge info">{p.badges[t]}</span>}</span>
         {label}

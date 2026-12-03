@@ -4,6 +4,7 @@ import { mergeFeed, PRICE_FEED, type PriceCat } from '../domain/prices'
 import { copyText } from './sheets'
 import { toast } from './toast'
 import { ICopy } from './icons'
+import { copied } from './motion'
 
 const FEED_KEY = 'sotay2-prices-feed', OPEN_KEY = 'sotay2-prices-open'
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || '') as T } catch { return d } }
@@ -28,8 +29,10 @@ async function load() {
   } catch { if (state.value !== 'ok') state.value = 'fail' } finally { loading = false }
 }
 
-async function copy(url: string, what: string) {
-  toast(await copyText(url) ? `Đã copy link ${what}` : 'Không copy được, bấm Xem rồi copy địa chỉ trang', false)
+async function copy(url: string, what: string, el?: Element) {
+  const ok = await copyText(url)
+  if (ok) copied(el ?? null)
+  toast(ok ? `Đã copy link ${what}` : 'Không copy được, bấm Xem rồi copy địa chỉ trang', false)
 }
 
 function toggle(key: string) {
@@ -55,7 +58,7 @@ export function Prices() {
             <span class="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
             <span class="grow"><span class="title">{c.label}</span>{state.value === 'ok' && <span class="sub"> · {c.sheets.length} báo giá</span>}</span>
           </button>
-          <button class="btn sm ghost pcopy" aria-label={`Copy link báo giá ${c.label}`} onClick={() => copy(c.url, `báo giá ${c.label}`)}><ICopy size={18} /> Copy link</button>
+          <button class="btn sm ghost pcopy" aria-label={`Copy link báo giá ${c.label}`} onClick={e => copy(c.url, `báo giá ${c.label}`, e.currentTarget)}><ICopy size={18} /> Copy link</button>
         </div>
         {isOpen && <div id={`pc-${c.key}`} class="psheets">
           {state.value === 'loading' && <p class="muted small">Đang tải…</p>}
@@ -65,7 +68,7 @@ export function Prices() {
             {s.thumb ? <img src={s.thumb} alt="" width={48} height={48} loading="lazy" /> : <span class="pthumb" aria-hidden="true" />}
             <div class="pinfo"><div class="pname">{s.name}</div><div class="sub">{s.count ? `${s.count} trang` : 'Chưa có ảnh'}</div></div>
             <div class="pacts">
-              <button class="btn sm" aria-label={`Copy link ${s.name}`} onClick={() => copy(s.url, s.name)}><ICopy size={18} /> Copy link</button>
+              <button class="btn sm" aria-label={`Copy link ${s.name}`} onClick={e => copy(s.url, s.name, e.currentTarget)}><ICopy size={18} /> Copy link</button>
               <a class="btn sm ghost" href={s.url} target="_blank" rel="noopener" aria-label={`Xem ${s.name}`}>Xem</a>
             </div>
           </div>)}

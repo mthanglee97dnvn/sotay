@@ -9,6 +9,7 @@ import { Sheet } from './Shell'
 import { openInvites, openWedding, copyText } from './sheets'
 import { toast } from './toast'
 import { ICopy, IPin } from './icons'
+import { copied } from './motion'
 import type { Invite } from '../domain/types'
 import type { ComponentChildren } from 'preact'
 
@@ -45,7 +46,7 @@ export function SendFormSheet() {
       </>}
       {msg && <>
         <textarea readOnly value={msg} style="min-height:130px" />
-        <button class="btn" onClick={() => copyText(msg).then(() => toast('Đã chép'))}><ICopy size={18} />Chép lại</button>
+        <button class="btn" onClick={e => { const b = e.currentTarget; copyText(msg).then(() => { copied(b); toast('Đã chép') }) }}><ICopy size={18} />Chép lại</button>
       </>}
     </div>
   </Sheet>
