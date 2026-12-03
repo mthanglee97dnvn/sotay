@@ -515,3 +515,40 @@ h2.roll.late { color: var(--late); }
   .rip::before { content: ""; position: absolute; left: var(--rx); top: var(--ry); width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: currentColor; opacity: .16; transform: scale(0); animation: rip .6s cubic-bezier(.2, .8, .2, 1) forwards; pointer-events: none; }
   @keyframes rip { to { transform: scale(var(--rs, 20)); opacity: 0 } }
 }
+
+/* ===== SPIKE: nền động ===== */
+.page { position: relative; z-index: 1; }
+.bgfx { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; --g: 176,138,70; }
+[data-theme="dark"] .bgfx { --g: 224,197,143; }
+.bgfx > * { position: absolute; will-change: transform, opacity; }
+/* 1 Bokeh vàng: soft gold lights drift like a wedding photo background */
+.bg1 i { width: calc(90px + var(--i) * 18px); aspect-ratio: 1; border-radius: 50%; left: calc(var(--i) * 11% - 8%); top: calc(mod(var(--i) * 37, 100) * 1%);
+  background: radial-gradient(circle, rgba(var(--g), .5), rgba(var(--g), 0) 68%); animation: bk-drift calc(18s + var(--i) * 3s) ease-in-out calc(var(--i) * -2.3s) infinite alternate; }
+@keyframes bk-drift { 0% { transform: translate(0, 0) scale(1); opacity: .5 } 50% { opacity: 1 } 100% { transform: translate(40px, -70px) scale(1.25); opacity: .6 } }
+/* 2 Ánh lụa: big silk-like glows slowly circling */
+.bg2 i { width: 120vmax; aspect-ratio: 1; left: -30vmax; top: -40vmax; border-radius: 50%; animation: silk calc(26s + var(--i) * 7s) linear calc(var(--i) * -9s) infinite; }
+.bg2 i:nth-child(1) { background: radial-gradient(closest-side, rgba(var(--g), .42), transparent); }
+.bg2 i:nth-child(2) { background: radial-gradient(closest-side, rgba(232,165,148,.3), transparent); top: 10vmax; }
+.bg2 i:nth-child(3) { background: radial-gradient(closest-side, rgba(180,190,210,.26), transparent); top: 40vmax; }
+@keyframes silk { from { transform: rotate(0) translateX(18vmax) rotate(0) } to { transform: rotate(360deg) translateX(18vmax) rotate(-360deg) } }
+/* 3 Cánh hoa: a few petals fall and sway */
+.bg3 i { top: -30px; left: calc(mod(var(--i) * 29, 100) * 1%); width: 10px; height: 14px; border-radius: 80% 0 80% 0; background: rgba(var(--g), .65);
+  animation: petal calc(11s + mod(var(--i) * 7, 9) * 1s) linear calc(var(--i) * -1.7s) infinite; }
+.bg3 i:nth-child(3n) { background: rgba(232,165,148,.65); width: 8px; height: 11px; }
+@keyframes petal { 0% { transform: translate(0, 0) rotate(0) } 25% { transform: translate(30px, 25vh) rotate(90deg) } 50% { transform: translate(-10px, 50vh) rotate(200deg) } 75% { transform: translate(35px, 75vh) rotate(290deg) } 100% { transform: translate(0, 110vh) rotate(400deg) } }
+/* 4 Đèn lồng Hội An: three lanterns sway at the top right and glow */
+.bg4 span { top: -8px; right: calc(108px + var(--i) * 30px); width: 24px; color: rgba(var(--g), .6); --lan: rgba(214, 96, 60, .5); transform-origin: 50% 0; animation: sway calc(3.6s + var(--i) * .7s) ease-in-out calc(var(--i) * -1.1s) infinite alternate; }
+.bg4 span:nth-child(2) { top: -30px; --lan: rgba(var(--g), .55); }
+.bg4 span:nth-child(3) { top: -14px; --lan: rgba(196, 70, 60, .45); }
+.bg4 span::after { content: ""; position: absolute; left: -40px; right: -40px; top: 10px; height: 120px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 170, 90, .22), transparent); animation: glow 2.8s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-5deg) } to { transform: rotate(5deg) } }
+@keyframes glow { from { opacity: .4 } to { opacity: 1 } }
+/* 5 Đường cong logo: the logo's swash runs across the top, a light travels along it */
+.bg5 .swash { top: 0; left: 0; width: 100%; height: 300px; }
+.bg5 path { fill: none; stroke: rgba(var(--g), .6); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.bg5 circle { fill: rgb(var(--g)); filter: drop-shadow(0 0 6px rgb(var(--g))); }
+/* 6 Hạt phim: a faint moving film grain */
+.bg6 i { inset: -50%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); opacity: .07; animation: grain .9s steps(6) infinite; }
+[data-theme="dark"] .bg6 i { opacity: .09; }
+@keyframes grain { 0% { transform: translate(0, 0) } 20% { transform: translate(-5%, 3%) } 40% { transform: translate(4%, -6%) } 60% { transform: translate(-7%, -2%) } 80% { transform: translate(6%, 5%) } 100% { transform: translate(-2%, 7%) } }
+@media (prefers-reduced-motion: reduce) { .bgfx { display: none; } }
