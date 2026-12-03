@@ -442,3 +442,26 @@ h2.roll.late { color: var(--late); }
 .inv-times { display: flex; flex-wrap: wrap; gap: 8px; }
 .inv-time { display: grid; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--chip); font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
 .inv-time b { font-size: var(--fs-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---- Chuyển động "mở rộng tại chỗ" (View Transitions; see ui/motion.tsx, DESIGN.md) ---- */
+:root { --spring: cubic-bezier(.2, .9, .3, 1.25); --glide: cubic-bezier(.2, .9, .25, 1); }
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: var(--glide); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+::view-transition-group(hero) { animation-duration: .48s; overflow: hidden; border-radius: var(--r-sheet); }
+::view-transition-old(hero), ::view-transition-new(hero) { height: 100%; width: 100%; object-fit: cover; object-position: top; }
+::view-transition-old(gone) { animation: vt-gone .32s cubic-bezier(.4, 0, .2, 1) both; }
+::view-transition-new(gone) { animation: none; }
+@keyframes vt-gone { to { transform: translateX(-40%); opacity: 0 } }
+/* While a morph runs, the sheet and scrim do not also slide/fade on their own. */
+.morphing .sheet, .morphing .scrim { animation: none; }
+.odo { position: relative; display: inline-flex; height: 1em; line-height: 1; overflow: hidden; vertical-align: top; }
+.odo-col { display: flex; flex-direction: column; }
+.odo-col::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; }
+@media (prefers-reduced-motion: no-preference) {
+  .odo-col { transition: transform 1s var(--glide); }
+  /* The press itself is the feedback: no grey/blue tap box on top of it. */
+  :is(button, a) { -webkit-tap-highlight-color: transparent; }
+  :is(.bigcard, .btn, .wopen, .consult, .monthhead, .hero, .backlink, button.wrow) { transition: transform .35s var(--spring); }
+  :is(.bigcard, .btn, .wopen, .consult, .monthhead, .hero, .backlink, button.wrow):active { transform: scale(.97); transition-duration: .08s; }
+}
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
