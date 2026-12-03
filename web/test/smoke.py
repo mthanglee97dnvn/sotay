@@ -322,8 +322,10 @@ with sync_playwright() as p:
         assert r.evaluate("getComputedStyle(document.activeElement.closest('.field').querySelector('.hint.late')).color") == 'rgb(163, 52, 31)', 'missing hint not red'
     check('a11y: client form marks required fields and focuses the first missing one', form_required)
     # --- website look: Light and Dark ---
+    # The old Hướng D palette must not come back in the UI; the gold light of the splash and the moving background
+    # (chosen 03/12/2026) is decoration only and is skipped.
     OLD = ['rgb(17, 34, 80)', 'rgb(60, 80, 125)', 'rgb(224, 197, 143)', 'rgb(27, 47, 99)', 'rgb(3, 10, 34)', '/places/']
-    SCAN = """(old) => { const bad = new Set(); for (const e of document.querySelectorAll('*')) { const cs = getComputedStyle(e);
+    SCAN = """(old) => { const bad = new Set(); for (const e of document.querySelectorAll('*')) { if (e.closest('.bgfx, #splash')) continue; const cs = getComputedStyle(e);
         for (const v of [cs.color, cs.backgroundColor, cs.borderTopColor, cs.borderBottomColor, cs.backgroundImage]) for (const o of old) if (v && v.includes(o)) bad.add((e.className && e.className.baseVal === undefined ? e.className : e.tagName) + ' ' + o) } return [...bad].slice(0, 8) }"""
     def themed(user, theme, path='', scheme='light'):
         pg = page(user, path=path)
