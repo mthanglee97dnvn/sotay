@@ -47,6 +47,13 @@ Quy tắc: ngoài đỏ đất cho trễ hạn, app không có màu nào khác. 
 - Sắp tới chia theo cuộn tháng (`h2.roll`, "Tháng 12/2026" + số đám); cột ngày là "số khung" lớn bằng font hiển thị, ngăn với nội dung bằng 1 đường kẻ; lễ hôm nay nền `--chip`.
 - Bóng đổ: thẻ không bóng (chỉ viền) · `--shadow-md` (nút +, menu +, thông báo nổi) · `--shadow-lg` (bảng trượt).
 - Chuyển động: `--t-fast` 0.15s với `--ease`, chỉ dùng khi người dùng bấm, mở hoặc đóng; tắt khi máy bật giảm chuyển động.
+- Hướng D "mở rộng tại chỗ" (03/12/2026, `ui/motion.tsx`): thứ được bấm phóng ra thành thứ nó mở, bằng View Transitions.
+  - Dòng hoặc thẻ lễ → bảng hồ sơ (`hero`, 0,48 s); đóng thì thu về đúng dòng (`data-morph`) nếu dòng đang trên màn hình.
+  - Đổi bộ lọc / "Về lịch cưới": cả trang mờ chéo 0,25 s.
+  - Dòng rời danh sách (Đã giao, Đã tư vấn): trượt trái, các dòng dưới trôi lên (`.wrows > *` được đặt tên tạm).
+  - Số lớn lăn từng chữ số (`Roll`, 1 s, chữ số vẽ bằng CSS, số thật nằm trong `.sr-only`).
+  - Nút lún `scale(.97)` khi bấm rồi bật lại bằng `--spring`; không dùng ô tô màu khi chạm.
+  - Không có API (iOS < 18) hoặc giảm chuyển động: cập nhật thẳng, không hiệu ứng. Không thêm chuyển động trang trí tự chạy.
 - Focus: viền 2px màu chữ, cách 3px.
 
 ## Khoảng cách

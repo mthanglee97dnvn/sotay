@@ -1,4 +1,5 @@
 import { useState, useRef } from 'preact/hooks'
+import { morphClose } from './motion'
 import { weddings, saveWedding, deleteWedding, visibleWeddings, setDelivered, setAssignee } from '../data/weddings'
 import { canEdit, isAdmin, myEmail, leadDays, deliverSettings } from '../data/org'
 import { fieldsFor, TIME_KEYS, makeupDoneBy, normClock, inputProps } from '../domain/ceremony'
@@ -32,7 +33,7 @@ export function WeddingSheet({ extra }: { extra?: (w: Wedding) => ComponentChild
   const set = (p: Partial<Wedding>) => { setD({ ...d, ...p }); setDirty(true) }
   const get = (k: string) => isTime(k) ? d.times[k] || '' : String((d as unknown as Record<string, unknown>)[k] ?? '')
   const put = (k: string, v: string) => isTime(k) ? set({ times: { ...d.times, [k]: v } }) : set({ [k]: v } as Partial<Wedding>)
-  const close = () => { if (dirty && edit && !confirm('Có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?')) return; openWedding.value = null }
+  const close = () => { if (dirty && edit && !confirm('Có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?')) return; morphClose(d.id, () => (openWedding.value = null)) }
   const save = () => {
     if (!d.bride.trim() && !d.groom.trim()) { toast('Nhập tên cô dâu hoặc chú rể', true); brideRef.current?.focus(); return }
     const id = d.id ? saveWedding({ id: d.id, ...diffPatch(base, d) }) : saveWedding({ ...d, id: undefined })
