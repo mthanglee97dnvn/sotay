@@ -147,7 +147,8 @@ input::-webkit-date-and-time-value { text-align: left; }
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; animation: fade var(--t-fast) var(--ease); }
 .sheet { position: fixed; z-index: 31; inset: auto 0 0 0; max-height: 92dvh; overflow: auto; background: var(--bg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-lg);
   padding: 0 var(--sp-4) calc(env(safe-area-inset-bottom) + 20px); animation: up .25s var(--ease); }
-@media (min-width: 800px) { .sheet { inset: 5dvh auto auto 50%; transform: translateX(-50%); width: 680px; border-radius: var(--r-sheet); max-height: 90dvh; animation: fade var(--t-fast) var(--ease); } }
+@media (min-width: 800px) { .sheet { inset: 5dvh auto auto 50%; transform: translateX(-50%); width: 680px; border-radius: var(--r-sheet); max-height: 90dvh; animation: sheet-pop .32s cubic-bezier(.2, .9, .25, 1); will-change: transform, opacity; } }
+@keyframes sheet-pop { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.97); } }
 .sheethead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-2); padding: 14px 0 10px; background: var(--bg); }
 .sheethead { border-bottom: 1px solid var(--line); margin-bottom: var(--sp-3); }
 /* sheet section heading sits with what follows it, not what precedes it */
