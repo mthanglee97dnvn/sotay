@@ -48,7 +48,8 @@ Quy tắc: ngoài đỏ đất cho trễ hạn, app không có màu nào khác. 
 - Bóng đổ: thẻ không bóng (chỉ viền) · `--shadow-md` (nút +, menu +, thông báo nổi) · `--shadow-lg` (bảng trượt).
 - Chuyển động: `--t-fast` 0.15s với `--ease`, chỉ dùng khi người dùng bấm, mở hoặc đóng; tắt khi máy bật giảm chuyển động.
 - Hướng D "mở rộng tại chỗ" (03/12/2026, `ui/motion.tsx`): thứ được bấm phóng ra thành thứ nó mở, bằng View Transitions.
-  - Dòng hoặc thẻ lễ → bảng hồ sơ (`hero`, 0,45 s); đóng thì thu về đúng dòng (`data-morph`) nếu dòng đang trên màn hình. Khung lớn/nhỏ dần, nội dung giữ đúng cỡ (không kéo giãn), hai ảnh đổi nhau trong 0,14 s; nền mờ (`scrim`) mờ dần cùng lúc, nằm dưới bảng.
+  - Màn hình nhỏ (< 800 px): dòng hoặc thẻ lễ → bảng hồ sơ (`hero`, 0,45 s); đóng thì thu về đúng dòng (`data-morph`) nếu dòng đang trên màn hình. Khung lớn/nhỏ dần, nội dung giữ đúng cỡ (không kéo giãn), hai ảnh đổi nhau trong 0,14 s; nền mờ (`scrim`) mờ dần cùng lúc, nằm dưới bảng.
+  - Màn hình lớn (≥ 800 px, máy tính): không phóng từ dòng (phải vẽ lại khung lớn từng khung hình, bị giật); bảng hiện ra bằng mờ dần + nhích lên + phóng nhẹ 0,97→1 (0,32 s), đóng thì mờ chéo cả trang.
   - Đổi bộ lọc / "Về lịch cưới": cả trang mờ chéo 0,25 s.
   - Dòng rời danh sách (Đã giao, Đã tư vấn): trượt trái, các dòng dưới trôi lên (`.wrows > *` được đặt tên tạm).
   - Số lớn lăn từng chữ số (`Roll`, 1 s, chữ số vẽ bằng CSS, số thật nằm trong `.sr-only`).

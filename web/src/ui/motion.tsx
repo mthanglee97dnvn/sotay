@@ -4,6 +4,9 @@ import { useEffect, useState } from 'preact/hooks'
 import { run, digits, type VTDoc } from './motion-core'
 
 const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return true } }
+// Row ⇄ sheet morphs animate the size of a snapshot, which a phone handles easily but a big screen repaints every frame
+// (measured stutter on a 1000 px wide window). There the sheet just pops in with transform/opacity (styles.css).
+const small = () => { try { return matchMedia('(max-width: 799px)').matches } catch { return false } }
 const doc = document as unknown as VTDoc
 const name = (el: Element | null | undefined, n: string) => { if (el) (el as HTMLElement).style.viewTransitionName = n }
 const sheet = () => document.querySelector('section.sheet')
@@ -19,7 +22,7 @@ export const swap = (update: () => void) => void run(doc, reduce(), update, { be
 
 /** A row (or card) grows into the profile sheet. */
 export function morphOpen(from: Element | null, update: () => void) {
-  void run(doc, reduce(), update, {
+  void run(doc, reduce() || !small(), update, {
     before: () => { mark(true); name(from, 'hero') },
     enter: () => name(from, ''),
     after: () => { settled(); name(sheet(), 'hero'); name(scrim(), 'scrim') },
@@ -28,6 +31,7 @@ export function morphOpen(from: Element | null, update: () => void) {
 }
 /** The profile sheet shrinks back into its row, when that row is on screen. */
 export function morphClose(id: string | undefined, update: () => void) {
+  if (!small()) return swap(update)  // big screen: a plain cross-fade (composited), no size morph
   let to: Element | null = null
   void run(doc, reduce(), update, {
     before: () => { mark(true); name(sheet(), 'hero'); name(scrim(), 'scrim') },
