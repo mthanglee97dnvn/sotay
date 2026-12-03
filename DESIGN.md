@@ -92,3 +92,8 @@ Dùng các class này thay cho `style="…"`. Còn 18 inline style riêng lẻ (
 ## Màn chào
 - Mở app từ đầu: viền logo hiện dần từ trái sang sau một nét bút vàng → mực đầy → ánh vàng lướt → "PHÓNG SỰ CƯỚI ◆ ĐÀ NẴNG" (Archivo 600, 10,5 px, giãn .36em, vạch và ◆ màu vàng `#b08a46` sáng / `#e0c58f` tối). Nền và chữ theo giao diện (`#ebe6dd`/`#111`). 3,2–5 s, chạm để bỏ qua, tắt khi giảm chuyển động. CSS và SVG nằm trong `index.html`, thời gian trong `ui/splash.ts`. Chỉ animate `transform`/`opacity` của lớp HTML (chạy trên compositor, mượt cả khi JS đang khởi động); không animate nét SVG.
 
+## Nút động và nền động (03/12/2026)
+- Nút: icon diễn đúng việc nó làm. Tab nảy và tự vẽ lại nét, vạch chỉ tab trượt sang tab mới. Nút + xoay thành ×, menu bung từng dòng. Mặt trời/trăng xoay vào. Đồng bộ xong hoá ✓. Đã tư vấn ✓ tự vẽ. Chép hoá ✓ khoảng 1,4 s. Thùng rác bật nắp. Gợn sóng từ chỗ chạm (`motion.tsx`, CSS cuối `styles.css`).
+- Nền: đường cong của logo chạy ngang đầu trang (cao 300 px, sau mọi nội dung), một đốm sáng vàng chạy dọc theo nó trong 9 s, chỉ dùng `transform`. Giảm chuyển động: giữ đường cong, bỏ đốm sáng.
+- Vàng (`#b08a46` sáng / `#e0c58f` tối) chỉ dùng cho trang trí chuyển động (màn chào, nền). Giao diện thao tác vẫn đen trắng.
+

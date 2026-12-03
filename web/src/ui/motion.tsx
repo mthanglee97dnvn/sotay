@@ -62,3 +62,23 @@ export function Roll({ n }: { n: number }) {
   return <span class="odo"><span class="sr-only">{n}</span>{ds.map((_, i) =>
     <span class="odo-col" aria-hidden="true" style={{ transform: `translateY(${-cur[i]}em)`, transitionDelay: `${i * 80}ms` }} />)}</span>
 }
+
+// ---- Buttons: icons act out what they do ----
+/** After a copy: the copy icon draws itself into a tick for a moment, then turns back. */
+export function copied(btn: Element | null) {
+  const path = btn?.querySelector('svg path') as SVGPathElement | null
+  if (!path) return
+  const d = path.getAttribute('d')!
+  path.setAttribute('d', 'M5 12.5l4.5 4.5L19.5 7'); path.classList.remove('ic-draw'); void path.getBoundingClientRect(); path.classList.add('ic-draw')
+  setTimeout(() => { path.setAttribute('d', d); path.classList.remove('ic-draw') }, 1400)
+}
+/** A soft ripple spreads from where the finger touched (buttons that change state or open something). */
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', e => {
+  const b = (e.target as Element | null)?.closest?.('.btn, .consult, .bigcard, .fab, .nav button, .swipe-del') as HTMLElement | null
+  if (!b || reduce()) return
+  const r = b.getBoundingClientRect()
+  b.style.setProperty('--rx', `${e.clientX - r.left}px`); b.style.setProperty('--ry', `${e.clientY - r.top}px`)
+  b.style.setProperty('--rs', String(Math.ceil((Math.hypot(r.width, r.height) * 2) / 16)))
+  b.classList.remove('rip'); void b.offsetWidth; b.classList.add('rip')
+  setTimeout(() => b.classList.remove('rip'), 650)
+}, { passive: true })

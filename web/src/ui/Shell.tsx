@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
+import { Backdrop } from './Backdrop'
 import { ICalendar, ICheck, IMore, IPlus, IUsers, ISun, IMoon, ITag, IWallet } from './icons'
 import { shownTheme, toggleTheme } from '../theme'
 import { canEdit, isAdmin } from '../data/org'
@@ -25,6 +26,7 @@ export function Shell(p: { children: ComponentChildren; badges: Partial<Record<T
   // [tab, short label, icon, full name for screen readers when the label is shortened]
   const items: [Tab, string, typeof ICalendar, string?][] = [['upcoming', 'Sắp tới', ICalendar], ['tasks', 'Việc', ICheck], ['crew', 'Thợ', IUsers], ['prices', 'Báo giá', ITag], ...(isAdmin() ? [['payroll', 'Chấm công', IWallet] as [Tab, string, typeof ICalendar]] : []), ['more', 'Thêm', IMore]]
   return <>
+    <Backdrop />
     <ThemeButton />
     {p.children}
     {canEdit() && <>
@@ -34,7 +36,7 @@ export function Shell(p: { children: ComponentChildren; badges: Partial<Record<T
         <button ref={fabRef} class="fab" aria-label="Thêm mới" aria-expanded={open} aria-controls="fabmenu" onClick={() => setOpen(!open)}><IPlus size={26} /></button>
       </aside>
     </>}
-    <nav class="nav" aria-label="Chuyển mục">
+    <nav class="nav" aria-label="Chuyển mục" style={{ '--tn': items.length, '--ti': items.findIndex(([t]) => t === tab.value) }}>
       {items.map(([t, label, I, full]) => <button aria-current={tab.value === t ? 'page' : undefined} aria-label={full} onClick={() => go(t)}>
         <span style="position:relative"><I />{!!p.badges[t] && <span class="badge navbadge info">{p.badges[t]}</span>}</span>
         {label}

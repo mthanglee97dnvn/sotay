@@ -1,5 +1,5 @@
 import { useState, useRef } from 'preact/hooks'
-import { morphClose } from './motion'
+import { morphClose, copied } from './motion'
 import { weddings, saveWedding, deleteWedding, visibleWeddings, setDelivered, setAssignee } from '../data/weddings'
 import { canEdit, isAdmin, myEmail, leadDays, deliverSettings } from '../data/org'
 import { fieldsFor, TIME_KEYS, makeupDoneBy, normClock, inputProps } from '../domain/ceremony'
@@ -99,7 +99,7 @@ function ConsultBlock({ w, onDone }: { w: Wedding; onDone: (v: boolean) => void 
         toast(url ? 'Đã chép tin nhắn – dán vào khung chat' : 'Đã chép tin nhắn hẹn tư vấn')
         if (url) window.open(url, '_blank', 'noopener')
       }}><IChat size={18} />Soạn tin hẹn tư vấn</button>
-      <button class="btn sm" onClick={() => copyText(consultMessage(w)).then(() => toast('Đã chép tin nhắn'))}><ICopy size={18} />Chỉ chép tin</button>
+      <button class="btn sm" onClick={e => { const b = e.currentTarget; copyText(consultMessage(w)).then(() => { copied(b); toast('Đã chép tin nhắn') }) }}><ICopy size={18} />Chỉ chép tin</button>
       <button class="btn sm" onClick={() => onDone(true)}>Đã tư vấn</button>
     </div>}
     {w.consultDone && canEdit() && <button class="btn ghost sm" onClick={() => onDone(false)}>Bỏ đánh dấu đã tư vấn</button>}

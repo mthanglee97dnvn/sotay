@@ -3,7 +3,9 @@ import { isMine } from '../domain/tasks'
 import { SignIn, NotInvited } from './Gate'
 import { Shell, tab, type FabAction } from './Shell'
 import { Upcoming } from './Upcoming'
-import { IRefresh } from './icons'
+import { IRefresh, ICheck, ICopy } from './icons'
+import { copied } from './motion'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { openWedding, openInvites, openTask, copyText } from './sheets'
 import { toast } from './toast'
 import { timelineNote } from '../domain/note'
@@ -13,7 +15,6 @@ import { sendForm } from './sendForm'
 import { newInvites } from '../data/invites'
 
 import { lazy } from './lazy'
-import { useEffect } from 'preact/hooks'
 import { signal, effect } from '@preact/signals'
 
 const More = lazy(() => import('./More').then(m => m.More))
@@ -44,9 +45,15 @@ function CalBar() {
   const busy = st.startsWith('Đang')
   const bad = st.startsWith('Chưa') || st.includes('Không đọc') || st.includes('Nhiều lễ')
   const label = busy ? 'Đang đồng bộ…' : st.startsWith('Đã đồng bộ lúc') ? 'Đã đồng bộ ' + st.slice(15, 20) : st ? 'Thử đồng bộ lại' : 'Đồng bộ lịch'
+  // When a sync finishes well, the arrows turn into a tick for a moment.
+  const was = useRef(busy), [done, setDone] = useState(false)
+  useEffect(() => {
+    if (was.current && !busy && !bad) { setDone(true); const t = setTimeout(() => setDone(false), 1500); was.current = busy; return () => clearTimeout(t) }
+    was.current = busy
+  }, [busy])
   return <>
-    <button class={'syncbtn' + (bad ? ' bad' : '') + (busy ? ' busy' : '')} data-calsync title={st || 'Đồng bộ lịch Google'} aria-label={st ? `${st}. Bấm để đồng bộ lại` : 'Đồng bộ lịch Google'}
-      disabled={busy} onClick={() => calMod!.syncCalendars(true)}><IRefresh size={18} /></button>
+    <button class={'syncbtn' + (bad ? ' bad' : '') + (busy ? ' busy' : '') + (done ? ' done' : '')} data-calsync title={st || 'Đồng bộ lịch Google'} aria-label={st ? `${st}. Bấm để đồng bộ lại` : 'Đồng bộ lịch Google'}
+      disabled={busy} onClick={() => calMod!.syncCalendars(true)}>{done ? <ICheck size={18} /> : <IRefresh size={18} />}</button>
     {st && <small class={'syncst' + (bad ? ' bad' : '')}>{bad ? st : label}</small>}
   </>
 }
@@ -71,7 +78,7 @@ export function App() {
     {tab.value === 'crew' && <><Freelancers /><FreelancerSheet /></>}
     {openWedding.value && <WeddingSheet key={JSON.stringify(openWedding.value)} extra={w => canEdit() && <div class="sheet-acts">
       <button class="btn" onClick={() => (sendForm.value = { wedding: w })}>Gửi phiếu cho khách điền</button>
-      <button class="btn ghost" onClick={async () => (await copyText(timelineNote(w))) ? toast('Đã copy ghi chú') : toast('Không copy được ghi chú', true)}>Copy ghi chú</button>
+      <button class="btn ghost" onClick={async e => { const b = e.currentTarget; if (await copyText(timelineNote(w))) { copied(b); toast('Đã copy ghi chú') } else toast('Không copy được ghi chú', true) }}><ICopy size={18} />Copy ghi chú</button>
     </div>} />}
     {openTask.value && <TaskSheet key={JSON.stringify(openTask.value)} />}
     {openInvites.value && <InvitesSheet />}
