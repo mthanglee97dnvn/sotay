@@ -88,3 +88,7 @@ Dùng các class này thay cho `style="…"`. Còn 18 inline style riêng lẻ (
 - Với chủ app: gọi "anh". Với khách (phiếu, tin nhắn): studio xưng "mình", gọi khách "bạn" / "hai bạn", không dùng "anh chị". Email nhờ ekip: "bạn".
 - Bàn giao đếm theo "bộ", lịch cưới đếm theo "đám" hoặc "cặp". Động từ dùng "bấm" và "giữ".
 - Thông báo lỗi nói việc gì đã xảy ra và nêu đúng tên nút cần bấm.
+
+## Màn chào
+- Mở app từ đầu: logo tự viết nét → mực đầy → ánh vàng lướt → "PHÓNG SỰ CƯỚI ◆ ĐÀ NẴNG" (Archivo 600, 10,5 px, giãn .36em, vạch và ◆ màu vàng `#b08a46` sáng / `#e0c58f` tối). Nền và chữ theo giao diện (`#ebe6dd`/`#111`). 3,2–5 s, chạm để bỏ qua, tắt khi giảm chuyển động. CSS và SVG nằm trong `index.html`, thời gian trong `ui/splash.ts`.
+
