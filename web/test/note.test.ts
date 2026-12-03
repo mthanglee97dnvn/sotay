@@ -28,7 +28,8 @@ NGÀY 22/11
 * Nhà gái
 - Địa chỉ : Ksan Santori 769 đường Nguyễn Tất Thành
 - SĐT : 0326154149
-- Giờ makeup buổi sáng : 3h30 (6h45 Ekip có mặt)
+- Giờ cô dâu bắt đầu makeup : 3h30
+- Giờ cô dâu makeup xong : 7h00 (6h45 Ekip có mặt)
 
 * Nhà hàng
 - Tên nhà hàng : New Orient ( Tầng 5 )
@@ -42,7 +43,8 @@ Note :
     const t = timelineNote(w({ ...full, kind: 'Đính hôn' }))
     expect(t).not.toMatch(/rước dâu|Nhà hàng|đón khách/)
     expect(t).toContain('- Giờ Nhà trai xuất phát : 8h00 (7h00 Ekip có mặt)')
-    expect(t).toContain('- Giờ makeup buổi sáng : 3h30 (7h15 Ekip có mặt)')
+    expect(t).toContain('- Giờ cô dâu bắt đầu makeup : 3h30')
+    expect(t).toContain('- Giờ cô dâu makeup xong : 7h30 (7h15 Ekip có mặt)')
   })
   it('Tiệc báo hỷ: only the restaurant, with the ekip time on the guest-welcome line', () => {
     const t = timelineNote(w({ ...full, kind: 'Tiệc báo hỷ' }))
@@ -57,7 +59,18 @@ NGÀY 22/11
 
 * Nhà gái
 - Địa chỉ : 267 Núi Thành
-- Giờ makeup buổi sáng : 4h30`)
+- Giờ cô dâu bắt đầu makeup : 4h30`)
+  })
+  it('no makeup start given: still writes when makeup must be done and when the ekip arrives (owner, 03/12)', () => {
+    const o = w({ addrBride: 'Chung Cư 11 CT05 - Nguyễn Hữu Tiến', phoneBride: '0931937112', times: { tDepart: '07:30', tArrive: '08:00', tRuoc: '09:00' } })
+    const t = timelineNote(o)
+    expect(t).toContain(`* Nhà gái
+- Địa chỉ : Chung Cư 11 CT05 - Nguyễn Hữu Tiến
+- SĐT : 0931937112
+- Giờ cô dâu makeup xong : 6h30 (6h15 Ekip có mặt)`)
+    expect(t).not.toContain('bắt đầu makeup')
+    const b = parseBooking({ id: 'e', summary: 'Phóng sự cưới - Thanh Huyền / Page (2 Chụp)', description: t, start: { dateTime: '2026-11-22T06:00:00+07:00' } } as never)!
+    expect(b.times).toEqual(o.times)  // the "makeup xong" line is derived: it must not be read back as the makeup start
   })
   it('reads back through the calendar sync parser', () => {
     const b = parseBooking({ id: 'e', summary: 'Phóng sự cưới - Thanh Huyền / Page (2 Chụp)', description: timelineNote(full), start: { dateTime: '2026-11-22T06:00:00+07:00' } } as never)!

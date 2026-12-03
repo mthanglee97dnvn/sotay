@@ -77,7 +77,7 @@ const TITLE = /^(.*)\s-\s([^/]+?)\s*\/\s*([^()/-]+?)\s*\(([^)]*)\)\s*$/
 const FIELD: [RegExp, keyof Fields][] = [
   [/^sdt co dau/, 'phoneBride'], [/^sdt chu re/, 'phoneGroom'],
   [/^(dia chi)/, 'addr'], [/^(sdt|so dien thoai)/, 'phone'], [/^(ten nha hang|to chuc|nha hang)/, 'rest'],
-  [/xuat phat/, 'tDepart'], [/trinh le/, 'tArrive'], [/ruoc dau/, 'tRuoc'], [/makeup/, 'tMakeup'],
+  [/xuat phat/, 'tDepart'], [/trinh le/, 'tArrive'], [/ruoc dau/, 'tRuoc'], [/^(?!.*(xong|hoan thien)).*makeup/, 'tMakeup'], // "makeup xong" is derived from trình lễ: not read back
   [/don khach/, 'tWelcome'], [/dai tiec/, 'tParty'],
 ]
 interface Fields { addr?: string; phone?: string; rest?: string; tDepart?: string; tArrive?: string; tRuoc?: string; tMakeup?: string; tWelcome?: string; tParty?: string; phoneBride?: string; phoneGroom?: string }
