@@ -7,6 +7,10 @@ const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)
 const doc = document as unknown as VTDoc
 const name = (el: Element | null | undefined, n: string) => { if (el) (el as HTMLElement).style.viewTransitionName = n }
 const sheet = () => document.querySelector('section.sheet')
+// The sheet and scrim have their own entrance animation; once the morph has brought them in, switch it off for good on
+// these elements (toggling a class back would restart it and the sheet would jump at the end).
+const settled = () => document.querySelectorAll<HTMLElement>('section.sheet, .scrim').forEach(e => (e.style.animation = 'none'))
+const scrim = () => document.querySelector('.scrim')
 const mark = (on: boolean) => document.documentElement.classList.toggle('morphing', on)
 const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight }
 
@@ -18,16 +22,16 @@ export function morphOpen(from: Element | null, update: () => void) {
   void run(doc, reduce(), update, {
     before: () => { mark(true); name(from, 'hero') },
     enter: () => name(from, ''),
-    after: () => name(sheet(), 'hero'),
-    done: () => { name(sheet(), ''); mark(false) },
+    after: () => { settled(); name(sheet(), 'hero'); name(scrim(), 'scrim') },
+    done: () => { name(sheet(), ''); name(scrim(), ''); mark(false) },
   })
 }
 /** The profile sheet shrinks back into its row, when that row is on screen. */
 export function morphClose(id: string | undefined, update: () => void) {
   let to: Element | null = null
   void run(doc, reduce(), update, {
-    before: () => { mark(true); name(sheet(), 'hero') },
-    enter: () => name(sheet(), ''),
+    before: () => { mark(true); name(sheet(), 'hero'); name(scrim(), 'scrim') },
+    enter: () => { name(sheet(), ''); name(scrim(), '') },
     after: () => { to = id ? document.querySelector(`[data-morph="${CSS.escape(id)}"]`) : null; if (to && visible(to)) name(to, 'hero'); else to = null },
     done: () => { name(to, ''); mark(false) },
   })

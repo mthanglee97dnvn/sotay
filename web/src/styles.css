@@ -447,13 +447,23 @@ h2.roll.late { color: var(--late); }
 :root { --spring: cubic-bezier(.2, .9, .3, 1.25); --glide: cubic-bezier(.2, .9, .25, 1); }
 ::view-transition-group(*) { animation-duration: .42s; animation-timing-function: var(--glide); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
-::view-transition-group(hero) { animation-duration: .48s; overflow: hidden; border-radius: var(--r-sheet); }
-::view-transition-old(hero), ::view-transition-new(hero) { height: 100%; width: 100%; object-fit: cover; object-position: top; }
+/* Row ⇄ sheet: the box grows or shrinks, its content keeps its real size (clipped, never stretched), and the
+   two pictures hand over quickly instead of cross-fading at odd sizes (that read as a ghost and a jolt). */
+::view-transition-group(hero) { animation-duration: .45s; animation-timing-function: cubic-bezier(.25, .9, .25, 1); overflow: hidden; border-radius: var(--r-sheet); background: var(--bg); }
+::view-transition-image-pair(hero) { isolation: auto; }
+::view-transition-old(hero), ::view-transition-new(hero) { width: 100%; height: auto; object-fit: none; object-position: 50% 0; mix-blend-mode: normal; }
+::view-transition-old(hero) { animation: vt-out .14s linear both; }
+::view-transition-new(hero) { animation: vt-in .14s linear both; }
+@keyframes vt-out { to { opacity: 0 } }
+@keyframes vt-in { from { opacity: 0 } }
+/* The dimmed backdrop fades with the sheet, over the same time, instead of popping. */
+::view-transition-group(scrim) { z-index: 1; }
+::view-transition-group(hero) { z-index: 2; }
+::view-transition-old(scrim) { animation: vt-out .4s ease both; }
+::view-transition-new(scrim) { animation: vt-in .4s ease both; }
 ::view-transition-old(gone) { animation: vt-gone .32s cubic-bezier(.4, 0, .2, 1) both; }
 ::view-transition-new(gone) { animation: none; }
 @keyframes vt-gone { to { transform: translateX(-40%); opacity: 0 } }
-/* While a morph runs, the sheet and scrim do not also slide/fade on their own. */
-.morphing .sheet, .morphing .scrim { animation: none; }
 .odo { position: relative; display: inline-flex; height: 1em; line-height: 1; overflow: hidden; vertical-align: top; }
 .odo-col { display: flex; flex-direction: column; }
 .odo-col::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; }
