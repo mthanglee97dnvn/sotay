@@ -108,5 +108,5 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 /** The finished .docx as a Blob (browser) and its file name. */
 export async function contractBlob(w: Wedding, c: ContractInput) {
   const raw = new Uint8Array(await (await Packer.toBlob(contractDoc(w, c))).arrayBuffer())
-  return { blob: new Blob([printLayout(raw)], { type: DOCX }), name: contractText(w, c).fileName }
+  return { blob: new Blob([printLayout(raw).slice().buffer as ArrayBuffer], { type: DOCX }), name: contractText(w, c).fileName }
 }

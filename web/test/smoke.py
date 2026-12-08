@@ -14,6 +14,9 @@ TODAY = datetime.date(2026, 11, 17)
 def d(n): return (TODAY + datetime.timedelta(days=n)).isoformat()
 def W(id, **k): return (f'orgs/mthanglee/weddings/{id}', {'kind': 'Cưới', 'bride': 'Lan', 'groom': 'Minh', 'date': d(10), 'hasVideo': True, 'consultDone': False,
     'photo': {'link': '', 'history': []}, 'video': {'link': '', 'history': []}, 'times': {}, 'channel': {'kind': 'fanpage', 'url': ''}, 'coupleKey': '', 'notes': '', **k})
+_FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+FROZEN = json.load(open(os.path.join(_FX, 'contract-frozen.json')))
+STUDIO_SIG = 'data:image/png;base64,' + __import__('base64').b64encode(open(os.path.join(_FX, 'studio-sig.png'), 'rb').read()).decode()
 SEED = dict([
     ('orgs/mthanglee', {'admin': 'admin@test.vn', 'roles': {'vo@test.vn': 'editor', 'xem@test.vn': 'viewer'}, 'consultLeadDays': 45}),
     W('a', bride='Ngọc Ánh', groom='Hoàng Phúc', date=d(0), kind='Đính hôn', coupleKey='ngoc anh|hoang phuc'),
@@ -23,6 +26,8 @@ SEED = dict([
     ('invites/APPLIEDtokenAPPLIEDtokenAPPLIE', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Đính hôn', 'status': 'applied', 'seen': True, 'appliedAt': 1, 'answers': {'bride': 'Ánh', 'groom': 'Phúc', 'phoneGroom': '0905', 'date': '2026-12-01', 'addrGroom': 'X'}}),
     ('invites/WEDtokenWEDtokenWEDtokenWED12345', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Cưới', 'status': 'open', 'seen': True, 'answers': {}}),
     ('invites/OPENtokenOPENtokenOPENtoken12345', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Tiệc báo hỷ', 'status': 'open', 'seen': True, 'answers': {}}),
+    ('contracts/SIGNtokenSIGNtokenSIGNtoken12345', {'org': 'mthanglee', 'weddingId': 'long', 'frozen': FROZEN, 'hash': 'ab' * 32, 'studioSig': STUDIO_SIG, 'status': 'sent', 'sentAt': 1765177200000}),
+    ('contracts/VOIDtokenVOIDtokenVOIDtoken12345', {'org': 'mthanglee', 'weddingId': 'long', 'frozen': FROZEN, 'hash': 'ab' * 32, 'studioSig': STUDIO_SIG, 'status': 'void', 'sentAt': 1765177200000}),
 ])
 fails = []
 def check(name, fn):
@@ -142,6 +147,41 @@ with sync_playwright() as p:
         txt = g.locator('main').inner_text()
         assert not ANH_EM.search(txt), ANH_EM.search(txt).group(0)
     check('client form speaks mình/bạn', client_copy)
+
+    def sign_contract():
+        g = page(None, path='hop-dong.html#SIGNtokenSIGNtokenSIGNtoken12345')
+        expect(g.get_by_role('heading', level=1)).to_have_text('Hợp đồng chụp ảnh')
+        expect(g.get_by_text('Trọn gói ngày cưới nâng cao').first).to_be_visible()
+        btn = g.get_by_role('button', name='Ký và gửi hợp đồng')
+        expect(btn).to_be_disabled()
+        g.get_by_label('Họ tên người ký').fill('Phan Bùi Trung Anh')
+        g.get_by_label('Mình đã đọc kỹ và đồng ý với nội dung hợp đồng').check()
+        expect(btn).to_be_disabled()
+        box = g.locator('.signpad-box canvas'); box.scroll_into_view_if_needed(); bb = box.bounding_box()
+        g.mouse.move(bb['x'] + 30, bb['y'] + 100); g.mouse.down()
+        for i in range(40): g.mouse.move(bb['x'] + 30 + i * 7, bb['y'] + 100 + 30 * ((-1) ** i) * (i % 5) / 5, steps=1)
+        g.mouse.up()
+        expect(btn).to_be_enabled()
+        btn.click()
+        expect(g.get_by_role('heading', level=1)).to_have_text('Đã ký hợp đồng')
+        expect(g.get_by_role('button', name='Tải hợp đồng (PDF)')).to_be_visible()
+        st = g.evaluate("window.__store.get('contracts/SIGNtokenSIGNtokenSIGNtoken12345')")
+        assert st['status'] == 'signed' and st['clientName'] == 'Phan Bùi Trung Anh' and st['clientSig'].startswith('data:image/png;base64,'), st['status']
+        txt = g.locator('header.brand').inner_text()  # the contract itself quotes names like "Trung Anh"
+        assert not ANH_EM.search(txt), ANH_EM.search(txt).group(0)
+        with g.expect_download() as dl: g.get_by_role('button', name='Tải hợp đồng (PDF)').click()
+        assert dl.value.suggested_filename.endswith('.pdf'), dl.value.suggested_filename
+        dl.value.save_as('/tmp/hd/smoke-signed.pdf')
+        assert not g.errors, g.errors
+        g.close()
+    check('client reads, signs and downloads the contract PDF', sign_contract)
+
+    def void_contract():
+        g = page(None, path='hop-dong.html#VOIDtokenVOIDtokenVOIDtoken12345')
+        expect(g.get_by_text('đã được thay bằng bản mới')).to_be_visible()
+        expect(g.get_by_role('button', name='Ký và gửi hợp đồng')).to_have_count(0)
+        g.close()
+    check('replaced contract link cannot be signed', void_contract)
 
     def reopen_applied():
         g = page(None, path='form.html#APPLIEDtokenAPPLIEDtokenAPPLIE')

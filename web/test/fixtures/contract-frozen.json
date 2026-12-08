@@ -1,0 +1,58 @@
+{
+ "c": {
+  "name": "Phan Bùi Trung Anh",
+  "address": "09 Huy Cận, Hoà Cường, Đà Nẵng",
+  "phone": "0982023567",
+  "pkgId": "tron-goi-nang-cao",
+  "price": 17000000,
+  "travel": 1580000,
+  "deposit": 2000000,
+  "start": "05:30",
+  "signed": "2026-06-16"
+ },
+ "t": {
+  "dateLine": "Thứ ba, ngày 16 tháng 06 năm 2026",
+  "when": "05 giờ 30, ngày 04 tháng 12 năm 2026",
+  "pkgTitle": "Trọn Gói Ngày Cưới Nâng Cao",
+  "pkg": {
+   "id": "tron-goi-nang-cao",
+   "name": "Trọn gói ngày cưới nâng cao",
+   "heading": "Trọn gói quay phim chụp ảnh phóng sự cưới nâng cao",
+   "price": 17000000,
+   "items": [
+    "2 Thợ chụp ảnh & 2 Thợ quay phim",
+    "Hỗ trợ tư vấn và lên ý tưởng quay chụp cho ngày cưới",
+    "EKIP có mặt tại nhà trai trước giờ xuất phát 90 phút",
+    "EKIP có mặt tại nhà gái trước giờ làm lễ 90 phút",
+    "Hỗ trợ setup đèn led trợ sáng tại gia tiên nhà cô dâu",
+    "Hỗ trợ phụ kiện chụp ảnh cho cô dâu trước khi lễ diễn ra (quạt giấy, dù giấy, pháo kim tuyến)",
+    "Chụp ảnh váy cưới với manocanh tại sân khấu nhà hàng (nếu có)",
+    "Chụp ảnh set phụ kiện (thiệp cưới, nhẫn, hoa, giày cưới,…) cho cô dâu tại nhà hàng (nếu có)",
+    "Chỉnh sửa toàn bộ ảnh đẹp của lễ cưới",
+    "Dựng video hoàn thiện có độ dài từ 5 đến 7 phút",
+    "Giao file ảnh chỉnh sửa hoàn thiện qua Google Photo trong vòng 7 ngày sau khi kết thúc lễ",
+    "Giao file video hoàn thiện qua Google Drive trong vòng 25 ngày sau khi kết thúc lễ",
+    "Studio lưu trữ sản phẩm hoàn thiện 5 tháng"
+   ]
+  },
+  "rows": [
+   [
+    "Trọn gói ngày cưới nâng cao",
+    "17.000.000 vnđ"
+   ],
+   [
+    "Phí di chuyển",
+    "1.580.000 vnđ"
+   ]
+  ],
+  "total": "18.580.000 vnđ",
+  "deposit": "2.000.000 VNĐ",
+  "rest": "16.580.000 VNĐ",
+  "fileName": "Hop-dong_Phan-Bui-Trung-Anh_04-12-2026.docx"
+ },
+ "wedding": {
+  "bride": "Phan Bùi Trung Anh",
+  "groom": "Nguyễn Văn A",
+  "date": "2026-12-04"
+ }
+}

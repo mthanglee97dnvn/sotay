@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2020',
     rollupOptions: {
-      input: { index: root + 'index.html', form: root + 'form.html' },
+      input: { index: root + 'index.html', form: root + 'form.html', sign: root + 'hop-dong.html' },
     },
   },
   resolve: mode === 'mock' ? { alias: {

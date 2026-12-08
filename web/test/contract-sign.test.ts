@@ -33,3 +33,12 @@ describe('hợp đồng ký điện tử', () => {
     expect(nameOk(' Phan Bùi ')).toBe(true)
   })
 })
+
+// The smoke test seeds this frozen contract; it must stay what freeze() produces today.
+import { readFileSync, writeFileSync } from 'node:fs'
+it('smoke fixture is current', () => {
+  const file = new URL('./fixtures/contract-frozen.json', import.meta.url)
+  const now = JSON.stringify(freeze(w, c), null, 1)
+  if (process.env.UPDATE_FIXTURES) writeFileSync(file, now)
+  expect(readFileSync(file, 'utf8')).toBe(now)
+})
