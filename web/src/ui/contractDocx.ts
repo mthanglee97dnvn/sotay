@@ -1,6 +1,7 @@
 // Builds the "Hợp đồng chụp ảnh" Word file (.docx) in the browser, laid out like the owner's contract
 // (Letter, Times New Roman 12). Loaded only when someone downloads a contract, so the app itself stays light.
 import { AlignmentType, BorderStyle, Document, LevelFormat, Packer, PageBreak, Paragraph, Table, TableCell, TableRow, TabStopType, TextRun, WidthType } from 'docx'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { Wedding } from '../domain/types'
 import { STUDIO, contractText, type ContractInput } from '../domain/contract'
 
@@ -42,7 +43,8 @@ export function contractDoc(w: Wedding, c: ContractInput) {
   })
   return new Document({
     creator: STUDIO.name, title: `Hợp đồng chụp ảnh – ${c.name}`,
-    styles: { default: { document: { run: { font: FONT, size: 24 } } } },
+    // Vietnamese, so Word checks spelling in Vietnamese instead of underlining every word as wrong English.
+    styles: { default: { document: { run: { font: FONT, size: 24, language: { value: 'vi-VN', eastAsia: 'vi-VN', bidirectional: 'vi-VN' } } } } },
     numbering: { config: [{ reference: 'pkg', levels: [{ level: 0, format: LevelFormat.BULLET, text: '-', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720, hanging: 300 } } } }] }] },
     sections: [{
       properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1080, bottom: 1080, left: 1260, right: 1260 } } },
@@ -84,7 +86,19 @@ export function contractDoc(w: Wedding, c: ContractInput) {
   })
 }
 
+/** docx-js writes <w:displayBackgroundShape/>, which makes Word open the file in Web Layout (one endless page, the
+ *  title centred across the window). Swap it for <w:view w:val="print"/> so it opens as normal pages, like the
+ *  owner's own contract. */
+export function printLayout(docx: Uint8Array): Uint8Array {
+  const files = unzipSync(docx)
+  const name = 'word/settings.xml'
+  files[name] = strToU8(strFromU8(files[name]).replace('<w:displayBackgroundShape/>', '<w:view w:val="print"/>'))
+  return zipSync(files, { level: 6 })
+}
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
 /** The finished .docx as a Blob (browser) and its file name. */
 export async function contractBlob(w: Wedding, c: ContractInput) {
-  return { blob: await Packer.toBlob(contractDoc(w, c)), name: contractText(w, c).fileName }
+  const raw = new Uint8Array(await (await Packer.toBlob(contractDoc(w, c))).arrayBuffer())
+  return { blob: new Blob([printLayout(raw)], { type: DOCX }), name: contractText(w, c).fileName }
 }
