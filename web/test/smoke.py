@@ -1,5 +1,5 @@
 """Smoke test against the mock build: python3 test/smoke.py <base-url>  (serve dist-mock at the root)."""
-import json, sys, datetime
+import json, sys, datetime, os
 from playwright.sync_api import sync_playwright, expect
 
 if len(sys.argv) > 1: BASE = sys.argv[1]
@@ -664,6 +664,40 @@ with sync_playwright() as p:
         expect(v.get_by_role('button', name='Copy ghi chú')).to_have_count(0)
         v.close()
     check('Copy ghi chú copies the profile as the timeline note; viewers do not see it', copy_note)
+
+    def studio_send_contract():
+        g = page('admin@test.vn')
+        g.evaluate("() => { window.__copied = []; navigator.clipboard.writeText = x => (window.__copied.push(x), Promise.resolve()) }")
+        g.get_by_text('Nguyễn Thị Thanh Hương', exact=False).first.click()
+        g.get_by_role('button', name='Soạn hợp đồng').click()
+        expect(g.get_by_text('Đã gửi, chờ khách ký')).to_be_visible()  # the seeded link
+        g.get_by_role('button', name='Gửi lại link ký (bản mới)').click()
+        box = g.locator('.sheet .signpad-box canvas'); box.scroll_into_view_if_needed(); bb = box.bounding_box()
+        g.mouse.move(bb['x'] + 30, bb['y'] + 90); g.mouse.down()
+        for i in range(40): g.mouse.move(bb['x'] + 30 + i * 6, bb['y'] + 90 + 25 * ((-1) ** i) * (i % 4) / 4)
+        g.mouse.up()
+        g.get_by_role('button', name='Lưu chữ ký và gửi').click()
+        expect(g.get_by_text('Đã copy tin nhắn')).to_be_visible()
+        assert g.evaluate("() => window.__store.get('contracts/SIGNtokenSIGNtokenSIGNtoken12345').status") == 'void'
+        msg = g.evaluate('window.__copied')[0]
+        tok = re.search(r'hop-dong\.html#(\w+)', msg).group(1)
+        assert 'hai bạn' in msg and g.evaluate("() => window.__store.get('orgs/mthanglee/settings/sign').png.startsWith('data:image/png')")
+        d = g.evaluate(f"() => window.__store.get('contracts/{tok}')")
+        assert d['status'] == 'sent' and d['weddingId'] == 'long' and len(d['hash']) == 64, d['status']
+        # Re-send: the first link is replaced, no signature asked again.
+        g.get_by_role('button', name='Gửi lại link ký (bản mới)').click()
+        expect(g.get_by_text('Đã copy tin nhắn')).to_be_visible()
+        assert g.evaluate(f"() => window.__store.get('contracts/{tok}').status") == 'void'
+        tok2 = re.search(r'hop-dong\.html#(\w+)', g.evaluate('window.__copied').pop()).group(1)
+        # The client signs (written straight into the store here), the studio sees it and gets the same PDF.
+        g.evaluate(f"() => {{ const d = window.__store.get('contracts/{tok2}'); Object.assign(d, {{ status: 'signed', clientName: 'Nguyễn Thị Thanh Hương', clientSig: d.studioSig, signedAt: Date.now() }}); window.__notify() }}")
+        expect(g.get_by_text('Khách đã ký')).to_be_visible()
+        with g.expect_download() as dl: g.get_by_role('button', name='Tải hợp đồng đã ký (PDF)').click()
+        assert dl.value.suggested_filename.endswith('.pdf')
+        errs = [e for e in g.errors if 'Failed to load resource' not in e]  # offline Google Fonts in the sandbox
+        assert not errs, errs
+        g.close()
+    check('studio sends the contract link, re-sends, sees it signed and downloads the PDF', studio_send_contract)
     def payroll():
         g = page('admin@test.vn')
         g.evaluate("() => { window.__copied = []; navigator.clipboard.writeText = x => (window.__copied.push(x), Promise.resolve()) }")

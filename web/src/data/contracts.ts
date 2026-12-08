@@ -12,11 +12,10 @@ const ofWedding = (id: string) => query(col(), where('org', '==', ORG), where('w
 const ms = (v: unknown) => typeof v === 'number' ? v : (v as { toMillis?: () => number } | null)?.toMillis?.() ?? Date.now()
 
 /** Freezes the contract, replaces any unsigned earlier link for this couple, returns the new link. */
-export async function sendContract(w: Wedding, c: ContractInput, studioSig: string): Promise<{ token: string; url: string }> {
+export async function sendContract(w: Wedding, c: ContractInput, studioSig: string, token = newToken()): Promise<{ token: string; url: string }> {
   const old = await getDocs(ofWedding(w.id))
   await Promise.all(old.docs.filter(d => d.data().status === 'sent').map(d => updateDoc(d.ref, { status: 'void' })))
   const frozen = freeze(w, c)
-  const token = newToken()
   const d: ContractDoc = { org: ORG, weddingId: w.id, frozen, hash: await contractHash(frozen), studioSig, status: 'sent', sentAt: serverTimestamp() }
   await setDoc(doc(db, 'contracts', token), d)
   return { token, url: signUrl(token) }

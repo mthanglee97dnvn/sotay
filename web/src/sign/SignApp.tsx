@@ -80,14 +80,8 @@ function DownloadPdf({ d, code }: { d: ContractDoc; code: string }) {
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
-    try {
-      const { contractPdf, pdfName } = await import('../ui/contractPdf')
-      const name = pdfName(d)
-      const blob = new Blob([(await contractPdf(d, code)).slice().buffer as ArrayBuffer], { type: 'application/pdf' })
-      const file = new File([blob], name, { type: blob.type })
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: name }).catch(() => {})
-      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
-    } catch { alert('Chưa tạo được file. Bạn thử lại giúp mình nhé!') }
+    try { await (await import('../ui/savePdf')).savePdf(d, code) }
+    catch { alert('Chưa tạo được file. Bạn thử lại giúp mình nhé!') }
     finally { setBusy(false) }
   }
   return <button class="btn primary signdl" disabled={busy} onClick={go}>{busy ? 'Đang tạo file…' : 'Tải hợp đồng (PDF)'}</button>
