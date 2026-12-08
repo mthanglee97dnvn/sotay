@@ -28,9 +28,12 @@ export function ContractSheet() {
   const [studioSig, setStudioSig] = useState<string | null | undefined>(undefined)
   useEffect(() => latestContract(w.id, setRow), [w.id])
   useEffect(() => { loadStudioSig().then(setStudioSig, () => setStudioSig(null)) }, [])
-  const set = (k: keyof ContractInput, v: string | number) => setC(x => ({ ...x, [k]: v }))
+  const [touched, setTouched] = useState(false)
+  const set = (k: keyof ContractInput, v: string | number) => { setTouched(true); setC(x => ({ ...x, [k]: v })) }
+  // Reopening: show what was last sent (price, travel, deposit…), not fresh defaults, until anh changes something.
+  useEffect(() => { if (row && !touched) setC({ ...row.frozen.c }) }, [row?.token])
   const t = contractText(w, c)
-  const signer = (who: 'bride' | 'groom') => setC(x => ({ ...x, name: (who === 'bride' ? w.bride : w.groom) || '', address: (who === 'bride' ? w.addrBride : w.addrGroom) || x.address, phone: (who === 'bride' ? w.phoneBride : w.phoneGroom) || x.phone }))
+  const signer = (who: 'bride' | 'groom') => (setTouched(true), setC(x => ({ ...x, name: (who === 'bride' ? w.bride : w.groom) || '', address: (who === 'bride' ? w.addrBride : w.addrGroom) || x.address, phone: (who === 'bride' ? w.phoneBride : w.phoneGroom) || x.phone })))
   const text = (k: keyof ContractInput, label: string, extra: Record<string, unknown> = {}) =>
     <label class="field"><span>{label}</span><input type="text" value={String(c[k] ?? '')} onInput={e => set(k, (e.target as HTMLInputElement).value)} {...extra} /></label>
   const amount = (k: 'price' | 'travel' | 'deposit', label: string) =>
@@ -89,7 +92,7 @@ export function ContractSheet() {
         {text('phone', 'Điện thoại', { type: 'tel' })}
         <div class="full">{text('address', 'Địa chỉ')}</div>
         <label class="field full"><span>Gói dịch vụ</span>
-          <select value={c.pkgId} onChange={e => { const p = PACKAGES.find(x => x.id === (e.target as HTMLSelectElement).value)!; setC(x => ({ ...x, pkgId: p.id, price: p.price })) }}>
+          <select value={c.pkgId} onChange={e => { const p = PACKAGES.find(x => x.id === (e.target as HTMLSelectElement).value)!; setTouched(true); setC(x => ({ ...x, pkgId: p.id, price: p.price })) }}>
             {PACKAGES.map(p => <option value={p.id}>{p.name}</option>)}
           </select></label>
         {amount('price', 'Giá gói (vnđ)')}
@@ -111,13 +114,12 @@ export function ContractSheet() {
               <button class="btn sm" onClick={() => copyLink(signUrl(row.token))}>Copy lại tin nhắn kèm link</button></>}
       </div>}
       {askSig ? <div class="card stack">
-          <b>Ký mẫu của studio</b>
-          <span class="muted small">Anh ký một lần, các hợp đồng sau tự gắn chữ ký này.</span>
+          <div><b>Ký mẫu của studio</b><div class="muted small">Anh ký một lần, các hợp đồng sau tự gắn chữ ký này.</div></div>
           <SignPad onChange={setSig} label="Chữ ký studio" />
           <div class="row"><button class="btn" onClick={() => setAskSig(false)}>Để sau</button>
             <button class="btn primary" disabled={!sig || busy} onClick={() => send(sig!)}>{busy ? 'Đang gửi…' : 'Lưu chữ ký và gửi'}</button></div>
         </div>
-        : <button class="btn primary" disabled={busy || !c.name || studioSig === undefined} onClick={() => send()}>{busy ? 'Đang xử lý…' : row?.status === 'sent' ? 'Gửi lại link ký (bản mới)' : 'Gửi link ký cho khách'}</button>}
+        : <button class="btn primary" disabled={busy || !c.name || studioSig === undefined} onClick={() => send()}>{busy ? 'Đang xử lý…' : row?.status === 'sent' ? 'Gửi lại link ký (bản mới)' : row?.status === 'signed' ? 'Gửi bản mới cho khách ký' : 'Gửi link ký cho khách'}</button>}
       <button class="btn ghost" disabled={busy || !c.name} onClick={download}>Tải bản Word (.docx)</button>
     </div>
   </Sheet>
