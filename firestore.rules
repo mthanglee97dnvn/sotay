@@ -34,6 +34,10 @@ service cloud.firestore {
         && request.resource.data.admin == resource.data.admin
         && request.resource.data.roles is map && request.resource.data.roles.size() <= 19;
 
+      match /settings/{id} {
+        allow read: if isMember(org);
+        allow write: if canEdit(org);
+      }
       match /{coll}/{id} {
         allow read: if coll in ['weddings', 'tasks', 'unmatched', 'freelancers'] && isMember(org);
         allow write: if coll in ['weddings', 'tasks', 'unmatched', 'freelancers'] && canEdit(org);
@@ -76,6 +80,25 @@ service cloud.firestore {
         && (!('tMakeup' in a) || (a.tMakeup is string && a.tMakeup.size() <= 1000)) && (!('tDepart' in a) || (a.tDepart is string && a.tDepart.size() <= 1000))
         && (!('tArrive' in a) || (a.tArrive is string && a.tArrive.size() <= 1000)) && (!('tRuoc' in a) || (a.tRuoc is string && a.tRuoc.size() <= 1000))
         && (!('tWelcome' in a) || (a.tWelcome is string && a.tWelcome.size() <= 1000)) && (!('tParty' in a) || (a.tParty is string && a.tParty.size() <= 1000));
+    }
+    // Hợp đồng ký điện tử: ai có link thì đọc; khách chỉ được ký đúng một lần, không đổi nội dung.
+    match /contracts/{token} {
+      allow get: if true;
+      allow list: if canEdit(resource.data.org);
+      allow create: if canEdit(request.resource.data.org) && request.resource.data.status == 'sent';
+      allow update: if resource.data.status == 'sent' && (
+        (canEdit(resource.data.org)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'void')
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'clientName', 'clientSig', 'signedAt', 'ua'])
+          && request.resource.data.status == 'signed'
+          && request.resource.data.signedAt == request.time
+          && request.resource.data.clientName is string
+          && request.resource.data.clientName.size() >= 3 && request.resource.data.clientName.size() <= 100
+          && request.resource.data.clientSig is string
+          && request.resource.data.clientSig.size() <= 200000
+          && request.resource.data.clientSig.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')
+          && request.resource.data.ua is string && request.resource.data.ua.size() <= 300));
     }
     match /invites/{token} {
       allow get: if true;

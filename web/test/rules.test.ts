@@ -172,3 +172,50 @@ describe('chấm công (payroll) is admin-only', () => {
     await assertSucceeds(getDoc(doc(as('boss@x.com'), ORG, 'payrollConfig', 'main')))
   })
 })
+
+describe('contracts', () => {
+  const PNG = 'data:image/png;base64,iVBOR'
+  const base = { org: 'mthanglee', weddingId: 'w1', frozen: { t: { total: '1 vnđ' } }, hash: 'h', studioSig: PNG, status: 'sent', sentAt: new Date('2026-12-08T07:00:00Z') }
+  const sign = (extra: Record<string, unknown> = {}) => ({ status: 'signed', clientName: 'Phan Bùi Trung Anh', clientSig: PNG, signedAt: serverTimestamp(), ua: 'iPhone', ...extra })
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore()
+      await setDoc(doc(db, 'contracts', 'cSent'), base)
+      await setDoc(doc(db, 'contracts', 'cVoid'), { ...base, status: 'void' })
+      await setDoc(doc(db, 'contracts', 'cSigned'), { ...base, ...sign({ signedAt: new Date() }) })
+    })
+  })
+  it('anyone with the link reads it, nobody anonymous lists', async () => {
+    await assertSucceeds(getDoc(doc(anon(), 'contracts', 'cSent')))
+    await assertFails(getDocs(collection(anon(), 'contracts')))
+    await assertSucceeds(getDocs(query(collection(as('wife@x.com'), 'contracts'), where('org', '==', 'mthanglee'))))
+  })
+  it('client signs a sent contract once', async () => {
+    await assertSucceeds(updateDoc(doc(anon(), 'contracts', 'cSent'), sign()))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign()))
+  })
+  it('client cannot sign a replaced or signed contract', async () => {
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cVoid'), sign()))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSigned'), sign()))
+  })
+  it('client cannot touch the content or fake the time', async () => {
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign({ frozen: {} })))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign({ signedAt: new Date('2020-01-01') })))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign({ clientSig: 'x' })))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign({ clientSig: PNG + 'A'.repeat(200001) })))
+    await assertFails(updateDoc(doc(anon(), 'contracts', 'cSent'), sign({ clientName: 'A' })))
+  })
+  it('studio creates and voids; a signed contract is frozen for everyone', async () => {
+    await assertFails(setDoc(doc(as('view@x.com'), 'contracts', 'cNew'), base))
+    await assertFails(setDoc(doc(anon(), 'contracts', 'cNew'), base))
+    await assertSucceeds(setDoc(doc(as('wife@x.com'), 'contracts', 'cNew'), base))
+    await assertSucceeds(updateDoc(doc(as('wife@x.com'), 'contracts', 'cSent'), { status: 'void' }))
+    await assertFails(updateDoc(doc(as('wife@x.com'), 'contracts', 'cSigned'), { status: 'void' }))
+    await assertFails(updateDoc(doc(as('boss@x.com'), 'contracts', 'cSigned'), { clientName: 'Khác' }))
+  })
+  it('studio signature sample lives in org settings', async () => {
+    await assertSucceeds(setDoc(doc(as('wife@x.com'), ORG, 'settings', 'sign'), { png: PNG }))
+    await assertSucceeds(getDoc(doc(as('view@x.com'), ORG, 'settings', 'sign')))
+    await assertFails(setDoc(doc(as('view@x.com'), ORG, 'settings', 'sign'), { png: PNG }))
+  })
+})
