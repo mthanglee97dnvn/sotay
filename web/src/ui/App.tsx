@@ -5,6 +5,7 @@ import { Shell, tab, type FabAction } from './Shell'
 import { Upcoming } from './Upcoming'
 import { IRefresh, ICheck, ICopy } from './icons'
 import { copied } from './motion'
+import { ContractSheet, openContract } from './ContractSheet'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { openWedding, openInvites, openTask, copyText } from './sheets'
 import { toast } from './toast'
@@ -79,7 +80,9 @@ export function App() {
     {openWedding.value && <WeddingSheet key={JSON.stringify(openWedding.value)} extra={w => canEdit() && <div class="sheet-acts">
       <button class="btn" onClick={() => (sendForm.value = { wedding: w })}>Gửi phiếu cho khách điền</button>
       <button class="btn ghost" onClick={async e => { const b = e.currentTarget; if (await copyText(timelineNote(w))) { copied(b); toast('Đã copy ghi chú') } else toast('Không copy được ghi chú', true) }}><ICopy size={18} />Copy ghi chú</button>
+      <button class="btn ghost" onClick={() => (openContract.value = w)}>Soạn hợp đồng</button>
     </div>} />}
+    {openContract.value && <ContractSheet key={openContract.value.id} />}
     {openTask.value && <TaskSheet key={JSON.stringify(openTask.value)} />}
     {openInvites.value && <InvitesSheet />}
     {sendForm.value && <SendFormSheet key={JSON.stringify(sendForm.value)} />}
