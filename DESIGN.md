@@ -98,3 +98,8 @@ Dùng các class này thay cho `style="…"`. Còn 18 inline style riêng lẻ (
 - Nền: đường cong của logo chạy ngang đầu trang (cao 300 px, sau mọi nội dung), một đốm sáng vàng chạy dọc theo nó trong 9 s, chỉ dùng `transform`. Giảm chuyển động: giữ đường cong, bỏ đốm sáng.
 - Vàng (`#b08a46` sáng / `#e0c58f` tối) chỉ dùng cho trang trí chuyển động (màn chào, nền). Giao diện thao tác vẫn đen trắng.
 
+
+## Hợp đồng ký điện tử (`hop-dong.html`)
+- Trang khách luôn giao diện tối; nội dung hợp đồng nằm trên "tờ giấy" `#f6f2ea`, chữ đen, font Times New Roman/Liberation Serif như bản in.
+- Khung ký: nền `--chip`, viền `--field-line`, nét mực theo `--ink`; ảnh lưu là mực đen nền trong suốt (≤ 600×240).
+- PDF tạo trên máy bằng pdf-lib + Liberation Serif (`public/fonts`, SIL OFL), chỉ tải khi bấm "Tải hợp đồng (PDF)".
