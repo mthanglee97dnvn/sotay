@@ -55,7 +55,7 @@ var SoTay = (function(exports) {
 			from: "tMass",
 			minus: 90,
 			onlyFor: ["Hôn phối"],
-			hint: "Tự tính: trước giờ cử hành thánh lễ 1 tiếng 30 phút, để chụp ảnh"
+			hint: "Ekip tự tính: trước giờ cử hành thánh lễ 1 tiếng 30 phút, để chụp ảnh"
 		},
 		{
 			k: "tCrewChurch",
@@ -65,7 +65,7 @@ var SoTay = (function(exports) {
 			from: "tMass",
 			minus: 105,
 			onlyFor: ["Hôn phối"],
-			hint: "Tự tính: trước giờ cử hành thánh lễ 1 tiếng 45 phút"
+			hint: "Ekip tự tính: trước giờ cử hành thánh lễ 1 tiếng 45 phút"
 		},
 		{
 			sec: "Nhà thờ",
@@ -109,10 +109,10 @@ var SoTay = (function(exports) {
 			derived: true,
 			from: "tArrive",
 			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
-			hint: "Tự tính: trước giờ nhà trai trình lễ 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp",
+			hint: "Ekip tự tính: trước giờ nhà trai trình lễ 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp",
 			per: { "Đính hôn": {
 				minus: 60,
-				hint: "Tự tính: trước giờ nhà trai trình lễ 1 tiếng, để ekip có mặt và bắt đầu chụp"
+				hint: "Ekip tự tính: trước giờ nhà trai trình lễ 1 tiếng, để ekip có mặt và bắt đầu chụp"
 			} }
 		},
 		{
@@ -123,7 +123,7 @@ var SoTay = (function(exports) {
 			from: "tArrive",
 			minus: 105,
 			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
-			hint: "Tự tính: trước giờ cô dâu makeup xong 15 phút",
+			hint: "Ekip tự tính: trước giờ cô dâu makeup xong 15 phút",
 			per: { "Đính hôn": { minus: 75 } }
 		},
 		{
@@ -151,10 +151,10 @@ var SoTay = (function(exports) {
 			derived: true,
 			from: "tDepart",
 			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
-			hint: "Tự tính: trước giờ nhà trai xuất phát 1 tiếng 30 phút",
+			hint: "Ekip tự tính: trước giờ nhà trai xuất phát 1 tiếng 30 phút",
 			per: { "Đính hôn": {
 				minus: 60,
-				hint: "Tự tính: trước giờ nhà trai xuất phát 1 tiếng"
+				hint: "Ekip tự tính: trước giờ nhà trai xuất phát 1 tiếng"
 			} }
 		},
 		{
@@ -208,7 +208,7 @@ var SoTay = (function(exports) {
 				"Đính hôn",
 				"Hôn phối"
 			],
-			hint: "Tự tính: trước giờ đón khách 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp"
+			hint: "Ekip tự tính: trước giờ đón khách 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp"
 		}
 	];
 	/** Form fields (with section headers) for a ceremony kind. */
