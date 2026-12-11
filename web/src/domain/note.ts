@@ -5,7 +5,7 @@ import { fieldsFor, makeupDoneBy, normClock } from './ceremony'
 const h = (t: string | undefined) => { const c = normClock(t); return c ? `${+c.slice(0, 2)}h${c.slice(3)}` : '' }
 
 /** A derived time (ekip arrival…) computed with the same rule the form shows for this kind. */
-function derived(w: Wedding, k: string): string {
+export function derived(w: Wedding, k: string): string {
   const f = fieldsFor(w.kind).find(x => x.k === k && x.derived)
   const from = f?.from ? w.times?.[f.from as TimeKey] : undefined
   return f && from ? makeupDoneBy(from, f.minus) : ''
