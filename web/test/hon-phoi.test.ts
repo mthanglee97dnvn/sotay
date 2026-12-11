@@ -54,3 +54,8 @@ it('every answer the client form can send is allowed by the security rules', () 
   const allowed = /a\.keys\(\)\.hasOnly\(\[([^\]]+)\]\)/.exec(rules)![1].match(/'([^']+)'/g)!.map(s => s.slice(1, -1))
   for (const k of [...ANSWER_KEYS, 'note']) expect(allowed, k).toContain(k)
 })
+
+import { contractDefaults } from '../src/domain/contract'
+it('a Hôn phối contract starts when the ekip reaches the church', () => {
+  expect(contractDefaults(hp, '2026-12-01').start).toBe('07:15')
+})

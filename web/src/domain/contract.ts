@@ -53,7 +53,7 @@ export const titleCase = (s: string) => s.split(' ').map(w => w.charAt(0).toLoca
 
 /** What the form starts with for this couple: the bride signs (switchable), the earliest ekip time is when work starts. */
 export function contractDefaults(w: Wedding, today: string): ContractInput {
-  const times = [derived(w, 'tCrewGroom'), derived(w, 'tCrewBride'), derived(w, 'tMakeupDone')].map(t => normClock(t)).filter(Boolean).sort()
+  const times = [derived(w, 'tCrewGroom'), derived(w, 'tCrewBride'), derived(w, 'tMakeupDone'), derived(w, 'tCrewChurch')].map(t => normClock(t)).filter(Boolean).sort()
   const pkg = PACKAGES[0]
   return {
     name: w.bride || w.groom || '', address: w.addrBride || w.addrGroom || '', phone: w.phoneBride || w.phoneGroom || '',
