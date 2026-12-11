@@ -10,7 +10,7 @@ import { Logo } from '../ui/Logo'
 
 const db = getFirestore(app)
 type State = 'loading' | 'missing' | 'error' | 'form' | 'sent' | 'applied'
-const word = (k: Kind) => k === 'Đính hôn' ? 'ngày đính hôn' : k === 'Tiệc báo hỷ' ? 'buổi tiệc' : 'ngày cưới'
+const word = (k: Kind) => k === 'Đính hôn' ? 'ngày đính hôn' : k === 'Tiệc báo hỷ' ? 'buổi tiệc' : k === 'Hôn phối' ? 'lễ hôn phối' : 'ngày cưới'
 
 export function FormApp() {
   const token = location.hash.slice(1).replace(/[^0-9A-Za-z]/g, '')

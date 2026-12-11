@@ -24,6 +24,7 @@ export interface Booking {
   addrBride: string
   addrGroom: string
   addrRest: string
+  addrChurch: string
   times: Partial<Record<TimeKey, string>>
   hasVideo: boolean
   channelKind: ChannelKind
@@ -59,6 +60,7 @@ const smartCase = (s: string) => (s === s.toLocaleUpperCase('vi') ? titleCase(s)
 function kindOf(pkg: string): Kind {
   const n = norm(pkg)
   if (n.includes('bao hy')) return 'Tiệc báo hỷ'
+  if (n.includes('hon phoi')) return 'Hôn phối'
   if (/dinh hon|an hoi|dam hoi/.test(n)) return 'Đính hôn'
   return 'Cưới'
 }
@@ -78,9 +80,9 @@ const FIELD: [RegExp, keyof Fields][] = [
   [/^sdt co dau/, 'phoneBride'], [/^sdt chu re/, 'phoneGroom'],
   [/^(dia chi)/, 'addr'], [/^(sdt|so dien thoai)/, 'phone'], [/^(ten nha hang|to chuc|nha hang)/, 'rest'],
   [/xuat phat/, 'tDepart'], [/trinh le/, 'tArrive'], [/ruoc dau/, 'tRuoc'], [/^(?!.*(xong|hoan thien)).*makeup/, 'tMakeup'], // "makeup xong" is derived from trình lễ: not read back
-  [/don khach/, 'tWelcome'], [/dai tiec/, 'tParty'],
+  [/don khach/, 'tWelcome'], [/dai tiec/, 'tParty'], [/^ten nha tho/, 'church'], [/thanh le/, 'tMass'],
 ]
-interface Fields { addr?: string; phone?: string; rest?: string; tDepart?: string; tArrive?: string; tRuoc?: string; tMakeup?: string; tWelcome?: string; tParty?: string; phoneBride?: string; phoneGroom?: string }
+interface Fields { addr?: string; phone?: string; rest?: string; tDepart?: string; tArrive?: string; tRuoc?: string; tMakeup?: string; tWelcome?: string; tParty?: string; tMass?: string; church?: string; phoneBride?: string; phoneGroom?: string }
 
 export function parseBooking(e: CalEvt): Booking | null {
   if (e.extendedProperties?.private?.sotayApp) return null
@@ -96,7 +98,7 @@ export function parseBooking(e: CalEvt): Booking | null {
   const lines = text.split('\n')
   const b: Booking = {
     kind: kindOf(pkg), date: start, bride: '', groom: '', phoneBride: '', phoneGroom: '',
-    addrBride: '', addrGroom: '', addrRest: '', times: {}, hasVideo: /quay/i.test(crew),
+    addrBride: '', addrGroom: '', addrRest: '', addrChurch: '', times: {}, hasVideo: /quay/i.test(crew),
     channelKind: channelOf(chan), clientName: nameRaw.trim(), clientPhone: '', bookingId: '', calNote: text, title,
   }
 
@@ -136,6 +138,7 @@ export function parseBooking(e: CalEvt): Booking | null {
     if (f === 'phoneBride') { b.phoneBride ||= phoneOf(val); continue }
     if (f === 'phoneGroom') { b.phoneGroom ||= phoneOf(val); continue }
     if (f === 'rest') { b.addrRest ||= val; continue }
+    if (f === 'church') { b.addrChurch ||= val; continue }
     if (f === 'addr') { if (sec === 'groom') b.addrGroom ||= val; else if (sec === 'bride') b.addrBride ||= val; else if (sec === 'rest') b.addrRest ||= val; continue }
     if (f === 'phone') { const ph = phoneOf(val); if (sec === 'groom') b.phoneGroom ||= ph; else if (sec === 'bride') b.phoneBride ||= ph }
   }

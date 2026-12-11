@@ -7,13 +7,13 @@ export function newToken(): string {
   return Array.from(a, b => B62[b % 62]).join('')
 }
 
-const word = (k: Kind) => k === 'Đính hôn' ? 'lễ đính hôn' : k === 'Tiệc báo hỷ' ? 'tiệc báo hỷ' : 'lễ cưới'
+const word = (k: Kind) => k === 'Đính hôn' ? 'lễ đính hôn' : k === 'Tiệc báo hỷ' ? 'tiệc báo hỷ' : k === 'Hôn phối' ? 'lễ hôn phối' : 'lễ cưới'
 // Based on the old app's MSG_DEFAULT (src/app.html).
 export const inviteMessage = (kind: Kind, url: string, again = false) => again
   ? `Chào bạn! Mình gửi lại phiếu thông tin ${word(kind)}, mình đã điền sẵn những gì đã có, bạn xem lại và bổ sung giúp mình phần còn thiếu nhé 🥰\n${url}`
   : `Chào bạn! Mình gửi bạn phiếu thông tin ${word(kind)}, bạn điền giúp mình lịch trình và địa chỉ để ekip MThanglee chuẩn bị chu đáo cho ngày vui của hai bạn nhé 🥰\n${url}`
 
-const TEXT_KEYS = ['bride', 'groom', 'phoneBride', 'phoneGroom', 'date', 'addrBride', 'addrGroom', 'addrRest'] as const
+const TEXT_KEYS = ['bride', 'groom', 'phoneBride', 'phoneGroom', 'date', 'addrBride', 'addrGroom', 'addrRest', 'addrChurch'] as const
 
 /** Patch to apply client answers onto a wedding; empty answers never overwrite. */
 export function mergeAnswers(w: Wedding, a: Record<string, string>): Partial<Wedding> {

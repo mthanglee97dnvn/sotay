@@ -1,3 +1,4 @@
+import { dayMarks } from '../domain/daymarks'
 import { Fragment } from 'preact'
 import { useState, useEffect } from 'preact/hooks'
 import { signal } from '@preact/signals'
@@ -86,25 +87,6 @@ function RowBody({ w, when }: { w: Wedding; when?: preact.ComponentChildren }) {
       {w.cancelled && <div class="note">Đã huỷ trên lịch</div>}
     </div>
   </>
-}
-
-/** Key times of the day, earliest first; crew arrivals flagged. Same rules as the client form. */
-export function dayMarks(w: Wedding): { t: string; l: string; crew: boolean }[] {
-  const t = w.times || {}, dh = w.kind === 'Đính hôn', out: { t: string; l: string; crew: boolean }[] = []
-  const add = (v: string, l: string, crew = false) => { if (v) out.push({ t: v, l, crew }) }
-  if (w.kind === 'Tiệc báo hỷ') {
-    add(makeupDoneBy(t.tWelcome, 90), 'Ekip có mặt', true)
-    add(normClock(t.tWelcome), 'Đón khách')
-    add(normClock(t.tParty), 'Đãi tiệc')
-  } else {
-    add(makeupDoneBy(t.tDepart, dh ? 60 : 90), 'Ekip đến nhà trai', true)
-    add(makeupDoneBy(t.tArrive, dh ? 75 : 105), 'Ekip đến nhà gái', true)
-    add(makeupDoneBy(t.tArrive, dh ? 60 : 90), 'Xong trang điểm')
-    add(normClock(t.tArrive), 'Trình lễ')
-    add(normClock(t.tRuoc), 'Rước dâu')
-    add(normClock(t.tWelcome), 'Đón khách')
-  }
-  return out.sort((a, b) => a.t.localeCompare(b.t))
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0')

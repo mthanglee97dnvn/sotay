@@ -33,6 +33,7 @@ const kindOf = (v: unknown, fallback: Kind = 'Cưới'): Kind => {
   const n = norm(String(v ?? ''))
   if (n.includes('dinh hon') || n.includes('an hoi') || n.includes('dam hoi')) return 'Đính hôn'
   if (n.includes('bao hy') || n.includes('tiec')) return 'Tiệc báo hỷ'
+  if (n.includes('hon phoi')) return 'Hôn phối'
   return KINDS.includes(v as Kind) ? v as Kind : fallback
 }
 const channelOf = (v: unknown): ChannelKind => {

@@ -1,17 +1,21 @@
 // Sổ Tay MThanglee – báo phiếu mới qua email. Tạo tự động bởi web/scripts/build-apps-script.mjs, đừng sửa tay.
 var SoTay = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/domain/types.ts
+	const KINDS = [
+		"Cưới",
+		"Đính hôn",
+		"Tiệc báo hỷ",
+		"Hôn phối"
+	];
+	const coupleName = (w) => [w.bride, w.groom].map((s) => (s || "").trim()).filter(Boolean).join(" & ") || "Chưa có tên";
 	// src/domain/ceremony.ts
 	const ALL = [
 		{
 			k: "kind",
 			l: "Loại lễ",
 			type: "select",
-			opts: [
-				"Cưới",
-				"Đính hôn",
-				"Tiệc báo hỷ"
-			]
+			opts: [...KINDS]
 		},
 		{
 			k: "date",
@@ -44,21 +48,59 @@ var SoTay = (function(exports) {
 			type: "tel"
 		},
 		{
+			k: "tFamChurch",
+			l: "Giờ cô dâu và gia đình cần có mặt tại nhà thờ",
+			type: "time",
+			derived: true,
+			from: "tMass",
+			minus: 90,
+			onlyFor: ["Hôn phối"],
+			hint: "Tự tính: trước giờ cử hành thánh lễ 1 tiếng 30 phút, để chụp ảnh"
+		},
+		{
+			k: "tCrewChurch",
+			l: "Giờ ekip có mặt tại nhà thờ",
+			type: "time",
+			derived: true,
+			from: "tMass",
+			minus: 105,
+			onlyFor: ["Hôn phối"],
+			hint: "Tự tính: trước giờ cử hành thánh lễ 1 tiếng 45 phút"
+		},
+		{
+			sec: "Nhà thờ",
+			onlyFor: ["Hôn phối"]
+		},
+		{
+			k: "addrChurch",
+			l: "Tên và địa chỉ nhà thờ / giáo xứ",
+			req: true,
+			full: true,
+			hint: "Nếu khó tìm, dán link Google Maps",
+			onlyFor: ["Hôn phối"]
+		},
+		{
+			k: "tMass",
+			l: "Giờ cử hành thánh lễ hôn phối",
+			type: "time",
+			onlyFor: ["Hôn phối"]
+		},
+		{
 			sec: "Nhà gái",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "addrBride",
 			l: "Địa chỉ nhà gái",
 			full: true,
 			hint: "Nếu khó tìm, dán link Google Maps",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "tMakeup",
 			l: "Giờ makeup (trang điểm)",
 			type: "time",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "tMakeupDone",
@@ -66,7 +108,7 @@ var SoTay = (function(exports) {
 			type: "time",
 			derived: true,
 			from: "tArrive",
-			hideFor: ["Tiệc báo hỷ"],
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
 			hint: "Tự tính: trước giờ nhà trai trình lễ 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp",
 			per: { "Đính hôn": {
 				minus: 60,
@@ -80,13 +122,13 @@ var SoTay = (function(exports) {
 			derived: true,
 			from: "tArrive",
 			minus: 105,
-			hideFor: ["Tiệc báo hỷ"],
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
 			hint: "Tự tính: trước giờ cô dâu makeup xong 15 phút",
 			per: { "Đính hôn": { minus: 75 } }
 		},
 		{
 			sec: "Nhà trai",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "addrGroom",
@@ -94,13 +136,13 @@ var SoTay = (function(exports) {
 			req: true,
 			full: true,
 			hint: "Nếu khó tìm, dán link Google Maps",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "tDepart",
 			l: "Giờ nhà trai xuất phát đến nhà gái",
 			type: "time",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "tCrewGroom",
@@ -108,7 +150,7 @@ var SoTay = (function(exports) {
 			type: "time",
 			derived: true,
 			from: "tDepart",
-			hideFor: ["Tiệc báo hỷ"],
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"],
 			hint: "Tự tính: trước giờ nhà trai xuất phát 1 tiếng 30 phút",
 			per: { "Đính hôn": {
 				minus: 60,
@@ -119,37 +161,41 @@ var SoTay = (function(exports) {
 			k: "tArrive",
 			l: "Giờ nhà trai có mặt tại nhà gái & trình lễ",
 			type: "time",
-			hideFor: ["Tiệc báo hỷ"]
+			hideFor: ["Tiệc báo hỷ", "Hôn phối"]
 		},
 		{
 			k: "tRuoc",
 			l: "Giờ rước dâu từ nhà gái về nhà trai",
 			type: "time",
-			hideFor: ["Đính hôn", "Tiệc báo hỷ"]
+			hideFor: [
+				"Đính hôn",
+				"Tiệc báo hỷ",
+				"Hôn phối"
+			]
 		},
 		{
 			sec: "Nhà hàng",
-			hideFor: ["Đính hôn"]
+			hideFor: ["Đính hôn", "Hôn phối"]
 		},
 		{
 			k: "addrRest",
 			l: "Địa chỉ nhà hàng",
 			full: true,
 			hint: "Tên nhà hàng / sảnh, hoặc link Google Maps",
-			hideFor: ["Đính hôn"],
+			hideFor: ["Đính hôn", "Hôn phối"],
 			reqFor: ["Tiệc báo hỷ"]
 		},
 		{
 			k: "tWelcome",
 			l: "Giờ đón khách tại nhà hàng",
 			type: "time",
-			hideFor: ["Đính hôn"]
+			hideFor: ["Đính hôn", "Hôn phối"]
 		},
 		{
 			k: "tParty",
 			l: "Giờ đãi tiệc tại nhà hàng",
 			type: "time",
-			hideFor: ["Đính hôn"]
+			hideFor: ["Đính hôn", "Hôn phối"]
 		},
 		{
 			k: "tMakeupDone",
@@ -157,13 +203,17 @@ var SoTay = (function(exports) {
 			type: "time",
 			derived: true,
 			from: "tWelcome",
-			hideFor: ["Cưới", "Đính hôn"],
+			hideFor: [
+				"Cưới",
+				"Đính hôn",
+				"Hôn phối"
+			],
 			hint: "Tự tính: trước giờ đón khách 1 tiếng 30 phút, để ekip có mặt và bắt đầu chụp"
 		}
 	];
 	/** Form fields (with section headers) for a ceremony kind. */
 	function fieldsFor(kind) {
-		return ALL.filter((f) => !f.hideFor?.includes(kind)).map(({ hideFor, reqFor, per, ...f }) => ({
+		return ALL.filter((f) => !f.hideFor?.includes(kind) && (!f.onlyFor || f.onlyFor.includes(kind))).map(({ hideFor, onlyFor, reqFor, per, ...f }) => ({
 			...f,
 			...reqFor?.includes(kind) ? { req: true } : {},
 			...per?.[kind] || {}
@@ -175,16 +225,10 @@ var SoTay = (function(exports) {
 		"tArrive",
 		"tRuoc",
 		"tWelcome",
-		"tParty"
+		"tParty",
+		"tMass"
 	];
 	ALL.filter((f) => f.k && !f.derived).map((f) => f.k);
-	// src/domain/types.ts
-	const KINDS = [
-		"Cưới",
-		"Đính hôn",
-		"Tiệc báo hỷ"
-	];
-	const coupleName = (w) => [w.bride, w.groom].map((s) => (s || "").trim()).filter(Boolean).join(" & ") || "Chưa có tên";
 	// src/domain/vn-date.ts
 	const fmt = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "Asia/Ho_Chi_Minh",
@@ -251,7 +295,8 @@ var SoTay = (function(exports) {
 		"date",
 		"addrBride",
 		"addrGroom",
-		"addrRest"
+		"addrRest",
+		"addrChurch"
 	];
 	/** Stable signature of a set of answers (key order doesn't matter). */
 	function answersSig(a) {
