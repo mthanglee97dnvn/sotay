@@ -63,7 +63,7 @@ service cloud.firestore {
     function answersOk(a) {
       return a is map && a.size() <= 40
         && a.keys().hasOnly(['kind', 'bride', 'groom', 'phoneBride', 'phoneGroom', 'date', 'addrBride', 'tMakeup',
-             'addrGroom', 'tDepart', 'tArrive', 'tRuoc', 'addrRest', 'tWelcome', 'tParty', 'note'])
+             'addrGroom', 'tDepart', 'tArrive', 'tRuoc', 'addrRest', 'tWelcome', 'tParty', 'addrChurch', 'tMass', 'note'])
         && answerLen(a);
     }
     function answerLen(a) {
@@ -75,7 +75,8 @@ service cloud.firestore {
         && (!('addrRest' in a) || (a.addrRest is string && a.addrRest.size() <= 1000)) && (!('note' in a) || (a.note is string && a.note.size() <= 1000))
         && (!('tMakeup' in a) || (a.tMakeup is string && a.tMakeup.size() <= 1000)) && (!('tDepart' in a) || (a.tDepart is string && a.tDepart.size() <= 1000))
         && (!('tArrive' in a) || (a.tArrive is string && a.tArrive.size() <= 1000)) && (!('tRuoc' in a) || (a.tRuoc is string && a.tRuoc.size() <= 1000))
-        && (!('tWelcome' in a) || (a.tWelcome is string && a.tWelcome.size() <= 1000)) && (!('tParty' in a) || (a.tParty is string && a.tParty.size() <= 1000));
+        && (!('tWelcome' in a) || (a.tWelcome is string && a.tWelcome.size() <= 1000)) && (!('tParty' in a) || (a.tParty is string && a.tParty.size() <= 1000))
+        && (!('addrChurch' in a) || (a.addrChurch is string && a.addrChurch.size() <= 1000)) && (!('tMass' in a) || (a.tMass is string && a.tMass.size() <= 1000));
     }
     match /invites/{token} {
       allow get: if true;

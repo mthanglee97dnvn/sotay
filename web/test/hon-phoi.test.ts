@@ -46,3 +46,11 @@ describe('phiếu Hôn phối', () => {
     expect(b.times).toEqual({ tMass: '09:00' })
   })
 })
+
+import { readFileSync } from 'node:fs'
+import { ANSWER_KEYS } from '../src/domain/ceremony'
+it('every answer the client form can send is allowed by the security rules', () => {
+  const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8')
+  const allowed = /a\.keys\(\)\.hasOnly\(\[([^\]]+)\]\)/.exec(rules)![1].match(/'([^']+)'/g)!.map(s => s.slice(1, -1))
+  for (const k of [...ANSWER_KEYS, 'note']) expect(allowed, k).toContain(k)
+})

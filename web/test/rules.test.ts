@@ -90,6 +90,9 @@ describe('public invites', () => {
   it('editor can list invites of the org', async () => {
     await assertSucceeds(getDocs(query(collection(as('wife@x.com'), 'invites'), where('org', '==', 'mthanglee'))))
   })
+  it('a Hôn phối client can send the church and the mass time', async () => {
+    await assertSucceeds(updateDoc(doc(anon(), 'invites', 'tokOpen'), submit({ answers: { kind: 'Hôn phối', bride: 'Lan', groom: 'Minh', addrChurch: 'Giáo xứ Thanh Đức', tMass: '09:00' } })))
+  })
   it('anonymous client submits an open invite', async () => {
     await assertSucceeds(updateDoc(doc(anon(), 'invites', 'tokOpen'), submit()))
   })
