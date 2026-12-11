@@ -23,6 +23,7 @@ SEED = dict([
     ('invites/APPLIEDtokenAPPLIEDtokenAPPLIE', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Đính hôn', 'status': 'applied', 'seen': True, 'appliedAt': 1, 'answers': {'bride': 'Ánh', 'groom': 'Phúc', 'phoneGroom': '0905', 'date': '2026-12-01', 'addrGroom': 'X'}}),
     ('invites/WEDtokenWEDtokenWEDtokenWED12345', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Cưới', 'status': 'open', 'seen': True, 'answers': {}}),
     ('invites/OPENtokenOPENtokenOPENtoken12345', {'org': 'mthanglee', 'weddingId': 'a', 'kind': 'Tiệc báo hỷ', 'status': 'open', 'seen': True, 'answers': {}}),
+    ('invites/HPtokenHPtokenHPtokenHPtoken1234', {'org': 'mthanglee', 'kind': 'Hôn phối', 'status': 'open', 'seen': True, 'answers': {}}),
 ])
 fails = []
 def check(name, fn):
@@ -142,6 +143,19 @@ with sync_playwright() as p:
         txt = g.locator('main').inner_text()
         assert not ANH_EM.search(txt), ANH_EM.search(txt).group(0)
     check('client form speaks mình/bạn', client_copy)
+
+    def client_mass():
+        g = page(None, path='form.html#HPtokenHPtokenHPtokenHPtoken1234')
+        expect(g.get_by_role('heading', name='Thông tin lễ hôn phối')).to_be_visible()
+        expect(g.get_by_label('Tên và địa chỉ nhà thờ / giáo xứ')).to_be_visible()
+        expect(g.get_by_label('Địa chỉ nhà trai')).to_have_count(0)
+        expect(g.get_by_label('Địa chỉ nhà hàng')).to_have_count(0)
+        g.get_by_label('Giờ cử hành thánh lễ hôn phối').fill('9h'); g.get_by_label('Giờ cử hành thánh lễ hôn phối').blur()
+        expect(g.get_by_label('Giờ ekip có mặt tại nhà thờ')).to_have_value('07:15')
+        expect(g.get_by_label('Giờ cô dâu và gia đình cần có mặt tại nhà thờ')).to_have_value('07:30')
+        g.screenshot(path='/tmp/hp-form.png', full_page=True)
+        assert not g.errors, g.errors
+    check('Hôn phối form asks for the church and works out the church times', client_mass)
 
     def reopen_applied():
         g = page(None, path='form.html#APPLIEDtokenAPPLIEDtokenAPPLIE')

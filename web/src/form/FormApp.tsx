@@ -10,7 +10,7 @@ import { Logo } from '../ui/Logo'
 
 const db = getFirestore(app)
 type State = 'loading' | 'missing' | 'error' | 'form' | 'sent' | 'applied'
-const word = (k: Kind) => k === 'Đính hôn' ? 'ngày đính hôn' : k === 'Tiệc báo hỷ' ? 'buổi tiệc' : 'ngày cưới'
+const word = (k: Kind) => k === 'Đính hôn' ? 'ngày đính hôn' : k === 'Tiệc báo hỷ' ? 'buổi tiệc' : k === 'Hôn phối' ? 'lễ hôn phối' : 'ngày cưới'
 
 export function FormApp() {
   const token = location.hash.slice(1).replace(/[^0-9A-Za-z]/g, '')
@@ -83,7 +83,7 @@ export function FormApp() {
         : f.k === 'kind' ? <label class="field"><span>Loại lễ</span>
             <select value={kind} onChange={e => setA({ ...a, kind: (e.target as HTMLSelectElement).value })}>{KINDS.map(k => <option>{k}</option>)}</select></label>
         : <label class={'field' + (f.full ? ' full' : '') + (missing.includes(f.l!) ? ' missing' : '')}><span>{f.l}{f.req ? ' *' : ''}</span>
-            <input {...inputProps(f.type)} value={f.derived ? makeupDoneBy(a[f.from!], f.minus) : a[f.k!] || ''} disabled={f.derived} placeholder={f.derived ? 'Tự tính' : f.type === 'time' ? 'vd: 07:30' : f.ph} maxLength={1000}
+            <input {...inputProps(f.type)} value={f.derived ? makeupDoneBy(a[f.from!], f.minus) : a[f.k!] || ''} disabled={f.derived} placeholder={f.derived ? 'Ekip tự tính' : f.type === 'time' ? 'vd: 07:30' : f.ph} maxLength={1000}
               onBlur={f.type === 'time' && !f.derived ? (e => { const v = normClock((e.target as HTMLInputElement).value); if (v) setA({ ...a, [f.k!]: v }) }) : undefined}
               aria-invalid={missing.includes(f.l!)} aria-required={f.req || undefined} onInput={e => setA({ ...a, [f.k!]: (e.target as HTMLInputElement).value })} />
             {missing.includes(f.l!) ? <span class="hint late">Bạn điền giúp mình mục này nhé</span> : f.type === 'date' && a[f.k!] ? <span class="hint">{dateLong(a[f.k!])}</span> : f.hint && <span class="hint">{f.hint}</span>}</label>)}

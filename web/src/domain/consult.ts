@@ -10,7 +10,7 @@ export function consultDue(w: Wedding, leadDays: number, now: Date = new Date())
 }
 
 const countdown = (n: number) => n >= 14 ? `${Math.round(n / 7)} tuần` : `${n} ngày`
-const eventWord = (w: Wedding) => w.kind === 'Đính hôn' ? 'lễ đính hôn' : w.kind === 'Tiệc báo hỷ' ? 'tiệc báo hỷ' : 'ngày cưới'
+const eventWord = (w: Wedding) => w.kind === 'Đính hôn' ? 'lễ đính hôn' : w.kind === 'Tiệc báo hỷ' ? 'tiệc báo hỷ' : w.kind === 'Hôn phối' ? 'lễ hôn phối' : 'ngày cưới'
 
 // Template from the old app (src/app.html CONSULT_MSG); first clause rephrased so the countdown leads.
 export function consultMessage(w: Wedding, now: Date = new Date()): string {

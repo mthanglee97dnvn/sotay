@@ -13,7 +13,7 @@ export const calWeddingId = (cal: string, eventId: string) => 'c' + hash(cal + '
 
 const digits = (s: string) => (s || '').replace(/\D/g, '')
 const nameKey = (s: string) => norm(s).replace(/[^a-z]/g, '')
-const TEXT = ['kind', 'date', 'bride', 'groom', 'phoneBride', 'phoneGroom', 'addrBride', 'addrGroom', 'addrRest'] as const
+const TEXT = ['kind', 'date', 'bride', 'groom', 'phoneBride', 'phoneGroom', 'addrBride', 'addrGroom', 'addrRest', 'addrChurch'] as const
 
 /** The values a booking owns on a profile. */
 function synced(b: Booking, cal: string, eventId: string, eventIds: string[] = [eventId]) {
@@ -22,6 +22,8 @@ function synced(b: Booking, cal: string, eventId: string, eventIds: string[] = [
     kind: b.kind, date: b.date, bride: b.bride, groom: b.groom,
     phoneBride: noPhone ? b.clientPhone : b.phoneBride, phoneGroom: b.phoneGroom,
     addrBride: b.addrBride, addrGroom: b.addrGroom, addrRest: b.addrRest,
+    // Only when present, so bookings of other kinds keep their sync signature (no needless rewrite of every profile).
+    ...(b.addrChurch ? { addrChurch: b.addrChurch } : {}),
     times: b.times, hasVideo: b.hasVideo, channelKind: b.channelKind, calNote: b.calNote,
     source: { cal, eventId, bookingId: b.bookingId, title: b.title, ...(eventIds.length > 1 ? { eventIds } : {}) },
   }
@@ -210,10 +212,10 @@ function patchFor(cur: Wedding, s: Synced, sig: string): Partial<Wedding> {
   const p: Partial<Wedding> = { syncSig: sig }
   const had = new Set(cur.calFields || [])
   for (const k of TEXT) {
-    const v = s[k] as string
+    const v = (s[k] as string | undefined) || ''
     // Calendar value wins; a value the calendar once gave and then removed is cleared; others (e.g. from the client form) stay.
-    const next = v || (had.has(k) ? '' : (cur[k] as string))
-    if (next !== (cur[k] as string)) (p as Record<string, unknown>)[k] = next
+    const next = v || (had.has(k) ? '' : ((cur[k] as string | undefined) ?? ''))
+    if (next !== ((cur[k] as string | undefined) ?? '')) (p as Record<string, unknown>)[k] = next
   }
   const times: Partial<Record<TimeKey, string>> = {}
   for (const k of TIME_KEYS) {

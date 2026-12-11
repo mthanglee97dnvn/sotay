@@ -1,8 +1,8 @@
 export type Role = 'admin' | 'editor' | 'viewer'
-export type Kind = 'Cưới' | 'Đính hôn' | 'Tiệc báo hỷ'
-export const KINDS: Kind[] = ['Cưới', 'Đính hôn', 'Tiệc báo hỷ']
+export type Kind = 'Cưới' | 'Đính hôn' | 'Tiệc báo hỷ' | 'Hôn phối'
+export const KINDS: Kind[] = ['Cưới', 'Đính hôn', 'Tiệc báo hỷ', 'Hôn phối']
 export type ChannelKind = 'fanpage' | 'fb' | 'zalo' | 'instagram' | 'other'
-export type TimeKey = 'tMakeup' | 'tDepart' | 'tArrive' | 'tRuoc' | 'tWelcome' | 'tParty'
+export type TimeKey = 'tMakeup' | 'tDepart' | 'tArrive' | 'tRuoc' | 'tWelcome' | 'tParty' | 'tMass'
 
 export interface Product { link: string; history: { link: string; at: number }[]; deliveredAt?: number }
 
@@ -17,6 +17,8 @@ export interface Wedding {
   addrBride: string
   addrGroom: string
   addrRest: string
+  /** Hôn phối: church / parish name and address. */
+  addrChurch?: string
   times: Partial<Record<TimeKey, string>>
   channel: { kind: ChannelKind; url: string }
   notes: string

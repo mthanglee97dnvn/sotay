@@ -19,20 +19,24 @@ export function timelineNote(w: Wedding): string {
   const line = (label: string, v: string | undefined) => v?.trim() ? `- ${label} : ${v.trim()}` : ''
   const section = (title: string, lines: string[]) => { const l = lines.filter(Boolean); return l.length ? [`* ${title}`, ...l].join('\n') : '' }
   const [y, m, d] = (w.date || '').split('-')
-  const isParty = w.kind === 'Tiệc báo hỷ', isEngage = w.kind === 'Đính hôn'
+  const isParty = w.kind === 'Tiệc báo hỷ', isEngage = w.kind === 'Đính hôn', isMass = w.kind === 'Hôn phối'
 
-  const groom = isParty ? '' : section('Nhà trai', [
+  const church = !isMass ? '' : section('Nhà thờ', [
+    line('Tên nhà thờ', w.addrChurch), line('SĐT cô dâu', w.phoneBride), line('SĐT chú rể', w.phoneGroom),
+    line('Giờ cử hành thánh lễ hôn phối', t('tMass')),
+    line('Giờ cô dâu và gia đình có mặt', withCrew(h(derived(w, 'tFamChurch')), derived(w, 'tCrewChurch')))])
+  const groom = isParty || isMass ? '' : section('Nhà trai', [
     line('Địa chỉ', w.addrGroom), line('SĐT', w.phoneGroom),
     line('Giờ Nhà trai xuất phát', withCrew(t('tDepart'), derived(w, 'tCrewGroom'))),
     line('Giờ nhà trai có mặt trình lễ', t('tArrive')),
     isEngage ? '' : line('Giờ rước dâu từ nhà gái về nhà trai', t('tRuoc'))])
-  const bride = isParty ? '' : section('Nhà gái', [
+  const bride = isParty || isMass ? '' : section('Nhà gái', [
     line('Địa chỉ', w.addrBride), line('SĐT', w.phoneBride),
     // When makeup starts (if the couple gave it), and when it must be finished with the ekip's arrival: the deadline
     // and the ekip time come from trình lễ, so they are written even when no start time was given.
     line('Giờ cô dâu bắt đầu makeup', t('tMakeup')),
     line('Giờ cô dâu makeup xong', withCrew(h(derived(w, 'tMakeupDone')), derived(w, 'tCrewBride')))])
-  const rest = isEngage ? '' : section('Nhà hàng', [
+  const rest = isEngage || isMass ? '' : section('Nhà hàng', [
     line('Tên nhà hàng', w.addrRest),
     line('Giờ đón khách', withCrew(t('tWelcome'), isParty ? derived(w, 'tMakeupDone') : '')),
     line('Giờ đãi tiệc', t('tParty'))])
@@ -40,5 +44,5 @@ export function timelineNote(w: Wedding): string {
   const note = notes.length ? ['Note :', ...notes.map(s => `- ${s.replace(/^-\s*/, '')}`)].join('\n') : ''
 
   const names = [w.bride, w.groom].map(s => (s || '').trim().toUpperCase()).filter(Boolean).join(' - ')
-  return [`${y || new Date().getFullYear()}_WEDDING TIMELINE / ${names}`, d ? `NGÀY ${d}/${m}` : '', groom, bride, rest, note].filter(Boolean).join('\n\n')
+  return [`${y || new Date().getFullYear()}_WEDDING TIMELINE / ${names}`, d ? `NGÀY ${d}/${m}` : '', church, groom, bride, rest, note].filter(Boolean).join('\n\n')
 }

@@ -53,9 +53,9 @@ export function SendFormSheet() {
 }
 
 // One submitted form: couple and date on top, bride's side | groom's side, venue, then the times as chips.
-const TIMES = ['tMakeup', 'tDepart', 'tArrive', 'tRuoc', 'tWelcome', 'tParty'] as const
+const TIMES = ['tMakeup', 'tDepart', 'tArrive', 'tRuoc', 'tWelcome', 'tParty', 'tMass'] as const
 const TIME_LABEL: Record<(typeof TIMES)[number], string> = {
-  tMakeup: 'Makeup', tDepart: 'Nhà trai xuất phát', tArrive: 'Trình lễ ở nhà gái', tRuoc: 'Rước dâu', tWelcome: 'Đón khách', tParty: 'Đãi tiệc',
+  tMakeup: 'Makeup', tDepart: 'Nhà trai xuất phát', tArrive: 'Trình lễ ở nhà gái', tRuoc: 'Rước dâu', tWelcome: 'Đón khách', tParty: 'Đãi tiệc', tMass: 'Thánh lễ hôn phối',
 }
 const Tel = ({ n }: { n: string }) => <a class="inv-tel" href={'tel:' + n.replace(/\s/g, '')}>{n}</a>
 function InviteCard({ inv, w, actions }: { inv: Invite; w?: { bride: string; groom: string }; actions: ComponentChildren }) {
@@ -68,7 +68,7 @@ function InviteCard({ inv, w, actions }: { inv: Invite; w?: { bride: string; gro
     {phone && <Tel n={phone} />}
     {addr && <div class="inv-addr"><IPin size={15} />{addr}</div>}
   </div>
-  const party = kind === 'Tiệc báo hỷ'
+  const party = kind === 'Tiệc báo hỷ' || kind === 'Hôn phối'
   return <article class="card inv">
     <header class="inv-head">
       <div class="inv-names">{coupleName({ bride, groom })}</div>
@@ -78,6 +78,7 @@ function InviteCard({ inv, w, actions }: { inv: Invite; w?: { bride: string; gro
       {side(party ? 'Cô dâu' : 'Cô dâu · nhà gái', bride, a.phoneBride, a.addrBride)}
       {side(party ? 'Chú rể' : 'Chú rể · nhà trai', groom, a.phoneGroom, a.addrGroom)}
     </div>
+    {a.addrChurch && <div class="inv-block"><div class="inv-k">Nhà thờ</div><div class="inv-addr"><IPin size={15} />{a.addrChurch}</div></div>}
     {a.addrRest && <div class="inv-block"><div class="inv-k">Nhà hàng</div><div class="inv-addr"><IPin size={15} />{a.addrRest}</div></div>}
     {!!times.length && <div class="inv-times">{times.map(k => <span class="inv-time"><b>{a[k]}</b>{TIME_LABEL[k]}</span>)}</div>}
     {a.note && <div class="inv-block"><div class="inv-k">Ghi chú</div><div class="inv-v">{a.note}</div></div>}
