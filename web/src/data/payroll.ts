@@ -3,7 +3,8 @@ import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firesto
 import { db } from '../db'
 import { ORG } from '../firebase'
 import { guardedWrite, role } from './org'
-import { SEED_ITEMS, type PayConfig, type PayEntry } from '../domain/payroll'
+import { SEED_ITEMS, entryOfWedding, pickItem, type PayConfig, type PayEntry, type PayItem, type PayPerson } from '../domain/payroll'
+import { coupleName, type Wedding } from '../domain/types'
 
 /** Chấm công data; listened to only for the admin (rules refuse everyone else). */
 export const payEntries = signal<PayEntry[]>([])
@@ -39,3 +40,19 @@ export const savePayConfig = (cfg: PayConfig) => guardedWrite(setDoc(cfgDoc(), c
 /** Replace one field only (people, items, paid or report), so a stale copy of the others can never overwrite them.
  *  mergeFields replaces the field whole: a plain merge would never drop a key from the nested `paid` map. */
 export const savePayList = <K extends keyof PayConfig>(k: K, v: PayConfig[K]) => guardedWrite(setDoc(cfgDoc(), { [k]: v }, { mergeFields: [k] }))
+
+/** Bàn giao → Chấm công: choosing a photo editor logs the set for them, counted in the month of the wedding.
+ *  Another editor moves it (a new entry, so the new editor gets the chấm công mail); "Chưa chia" removes it.
+ *  An entry already logged by hand for this couple is reused, never doubled. */
+export function syncPhotoEntry(w: Wedding, person: PayPerson | null, item?: PayItem) {
+  if (!payReady.value) return
+  const cur = entryOfWedding(payEntries.value, w.id)
+  if (!person) { if (cur) deletePayEntry(cur.id); return }
+  if (cur && cur.personId === person.id && !item) return
+  const it = item ? { name: item.name, price: item.price } : cur ? { name: cur.item, price: cur.price } : pickItem(w, payConfig.value.items)
+  if (!it) return
+  const base = { date: w.date, personId: person.id, person: person.name, item: it.name, price: it.price, weddingId: w.id, weddingName: coupleName(w), note: cur?.note }
+  if (cur && cur.personId === person.id) { savePayEntry({ ...base, id: cur.id, createdAt: cur.createdAt }); return }
+  if (cur) deletePayEntry(cur.id)
+  savePayEntry(base)
+}

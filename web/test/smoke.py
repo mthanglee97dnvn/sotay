@@ -924,6 +924,36 @@ with sync_playwright() as p:
         expect(g.get_by_role('button', name='Đã giao ảnh', exact=True)).to_be_visible()
         g.close()
     check('Hạn bàn giao: list, assign (admin), mark delivered (editors too)', deliver_ui)
+
+    def deliver_payroll():
+        seed = dict(SEED)
+        items = [{'id': 'i3', 'name': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 2 máy', 'price': 600000}, {'id': 'i4', 'name': 'Chỉnh sửa ảnh cưới phóng sự cơ bản – 3 máy', 'price': 800000}]
+        seed['orgs/mthanglee/payrollConfig/main'] = {'people': [{'id': 'h', 'name': 'Hiếu Trần'}, {'id': 'l', 'name': 'Linh'}], 'items': items}
+        seed['orgs/mthanglee'] = {**seed['orgs/mthanglee'], 'deliverSince': d(-5)}
+        k, w = W('dv', bride='Thanh Huyền', groom='Văn Thương', date=d(-8), hasVideo=False); w['source'] = {'cal': 'c', 'eventId': 'e', 'bookingId': 'b', 'title': 'Phóng sự cưới - Thanh Huyền / Page (3 Chụp)'}; seed[k] = w
+        g = b.new_page(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Ho_Chi_Minh')
+        g.clock.install(time=datetime.datetime(2026, 11, 17, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+        g.add_init_script(f"window.__SEED={json.dumps(seed)}; window.__USER={{email:'admin@test.vn'}}; localStorage.setItem('sotay2-tab','upcoming')")
+        errs = []; g.on('pageerror', lambda e: errs.append(str(e)))
+        g.goto(BASE)
+        g.get_by_role('button', name=re.compile('Cần bàn giao')).click()
+        g.locator('.wrow', has_text='Văn Thương').locator('.wopen').click()
+        entries = lambda: g.evaluate("() => [...window.__store.entries()].filter(([k]) => k.startsWith('orgs/mthanglee/payroll/')).map(([k, v]) => ({ id: k, ...v }))")
+        g.get_by_label('Người chỉnh ảnh').select_option(label='Hiếu Trần'); g.wait_for_timeout(300)
+        e = entries(); assert len(e) == 1, e
+        assert e[0]['personId'] == 'h' and e[0]['item'].endswith('3 máy') and e[0]['price'] == 800000 and e[0]['date'] == d(-8) and e[0]['weddingId'] == 'dv', e[0]
+        expect(g.locator('.deliver')).to_contain_text('Đã chấm công cho Hiếu Trần')
+        first = e[0]['id']
+        g.get_by_label('Hạng mục chấm công').select_option(label='Cưới phóng sự cơ bản – 2 máy'); g.wait_for_timeout(300)
+        e = entries(); assert len(e) == 1 and e[0]['id'] == first and e[0]['price'] == 600000, e
+        g.get_by_label('Người chỉnh ảnh').select_option(label='Linh'); g.wait_for_timeout(300)
+        e = entries(); assert len(e) == 1 and e[0]['personId'] == 'l' and e[0]['id'] != first and e[0]['price'] == 600000, e   # moved, keeps the chosen item
+        g.get_by_label('Người chỉnh ảnh').select_option(label='Chưa chia'); g.wait_for_timeout(300)
+        assert entries() == [], entries()
+        expect(g.get_by_label('Hạng mục chấm công')).to_have_count(0)
+        assert not errs, errs
+        g.close()
+    check('Bàn giao: choosing the photo editor logs the set in Chấm công (wedding month), moves or removes it', deliver_payroll)
     def consult_months():
         seed = dict(SEED)
         for i, n in enumerate([3, 8, 20, 40]):

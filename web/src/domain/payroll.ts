@@ -117,3 +117,23 @@ export function reportMail(row: PayRow, month: string, cfg: PayConfig): { subjec
       'Chi tiết:', ...row.entries.map(lineOf), '', 'Có gì chưa đúng bạn trả lời mail này cho MThanglee Studio nhé.', '', MAIL_END].join('\n'),
   }
 }
+
+// ── Chấm công tự động từ thẻ Bàn giao ──
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+const KIND_WORD: Record<string, string> = { 'Đính hôn': 'dinh hon', 'Cưới': 'cuoi', 'Tiệc báo hỷ': 'tiec bao hy', 'Hôn phối': 'hon phoi' }
+
+/** Best price item for a couple's photo set: by ceremony kind, then phóng sự / truyền thống and camera count
+ *  read from the calendar title ("Phóng sự cưới - … (3 Chụp)"); 2 cameras and phóng sự when the title says nothing. */
+export function pickItem(w: { kind: string; source?: { title?: string } }, items: PayItem[]): PayItem | undefined {
+  const word = KIND_WORD[w.kind]
+  if (!word) return undefined
+  const title = plain(w.source?.title || '')
+  const style = title.includes('truyen thong') ? 'truyen thong' : 'phong su'
+  const cams = /([23])\s*(may|chup)/.exec(title)?.[1] || '2'
+  const pool = items.filter(i => !i.hidden && plain(i.name).includes(word))
+  const score = (i: PayItem) => { const n = plain(i.name); return (n.includes(style) ? 2 : 0) + (n.includes(`${cams} may`) ? 1 : 0) }
+  return pool.reduce<PayItem | undefined>((best, i) => !best || score(i) > score(best) ? i : best, undefined)
+}
+
+/** The chấm công entry tied to a couple's photo set (one set, one editor). */
+export const entryOfWedding = (entries: PayEntry[], weddingId: string) => entries.find(x => x.weddingId === weddingId)

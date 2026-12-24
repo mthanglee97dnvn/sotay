@@ -14,7 +14,8 @@ import { ICopy, IChat, ICheck } from './icons'
 import { WeddingRow, Names } from './Upcoming'
 import type { ComponentChildren } from 'preact'
 import { deadlines, leftText, whoLabel, type DKind } from '../domain/deliver'
-import { payConfig } from '../data/payroll'
+import { payConfig, payEntries, payReady, syncPhotoEntry } from '../data/payroll'
+import { entryOfWedding, money } from '../domain/payroll'
 
 const isTime = (k: string): k is TimeKey => (TIME_KEYS as readonly string[]).includes(k)
 
@@ -106,6 +107,9 @@ function ConsultBlock({ w, onDone }: { w: Wedding; onDone: (v: boolean) => void 
   </div>
 }
 
+/** "Chỉnh sửa ảnh cưới phóng sự…" → "Cưới phóng sự…": the select is narrow on a phone. */
+const shortItem = (n: string) => { const t = n.replace(/^chỉnh sửa ảnh\s+/i, ''); return t[0].toUpperCase() + t.slice(1) }
+
 /** Hạn bàn giao: each set's deadline, who edits it (admin assigns) and the delivered mark (anyone who can edit). Saved at once. */
 function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Wedding>) => void }) {
   const cfg = deliverSettings.value
@@ -116,7 +120,13 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
       const byKey = dl.kind === 'photo' ? 'photoBy' : 'videoBy', by = w[byKey], k = dl.kind === 'photo' ? 'ảnh' : 'video'
       const state = dl.delivered ? '' : dl.left < 0 ? ' late' : dl.left <= cfg.remindDays ? ' due' : ''
       const mark = (on: boolean) => { setDelivered(w.id, dl.kind, on); const p = { ...w[dl.kind] }; if (on) p.deliveredAt = Date.now(); else delete p.deliveredAt; onChange({ [dl.kind]: p }) }
-      const assign = (pid: string) => { const p = people.find(x => x.id === pid); const v = p ? { id: p.id, name: p.name } : null; setAssignee(w.id, dl.kind, v); onChange({ [byKey]: v ?? undefined }) }
+      const assign = (pid: string) => {
+        const p = people.find(x => x.id === pid); const v = p ? { id: p.id, name: p.name } : null
+        setAssignee(w.id, dl.kind, v); onChange({ [byKey]: v ?? undefined })
+        if (dl.kind === 'photo') syncPhotoEntry(w, p ?? null)
+      }
+      const entry = dl.kind === 'photo' && by ? entryOfWedding(payEntries.value, w.id) : undefined
+      const items = payConfig.value.items.filter(i => !i.hidden)
       return <div class="dl" key={dl.kind}>
         <div><b>Hạn giao {k}: {dl.due.slice(8, 10)}/{dl.due.slice(5, 7)}</b> <span class="sub">· </span><span class={'sub' + state}>{leftText(dl)}</span></div>
         {isAdmin()
@@ -127,6 +137,16 @@ function DeliverBlock({ w, onChange }: { w: Wedding; onChange: (p: Partial<Weddi
                 {by && !people.some(p => p.id === by.id) && <option value={by.id}>{by.name}</option>}
               </select></label>
           : <div class="small">{whoLabel(dl.kind as DKind)}: {by?.name || 'chưa chia'}</div>}
+        {isAdmin() && dl.kind === 'photo' && by && payReady.value && <label class="field"><span id="f-pay-item">Hạng mục chấm công</span>
+          <select aria-labelledby="f-pay-item" value={entry ? entry.item : ''} onChange={e => {
+            const it = items.find(i => i.name === (e.target as HTMLSelectElement).value), p = payConfig.value.people.find(x => x.id === by.id)
+            if (it && p) syncPhotoEntry(w, p, it)
+          }}>
+            {!entry && <option value="">Chưa chấm công – chọn hạng mục</option>}
+            {items.map(i => <option value={i.name}>{shortItem(i.name)}</option>)}
+            {entry && !items.some(i => i.name === entry.item) && <option value={entry.item}>{shortItem(entry.item)}</option>}
+          </select>
+          {entry && <span class="hint">Đã chấm công cho {entry.person} · {money(entry.price)} · tính vào tháng {entry.date.slice(5, 7)}/{entry.date.slice(0, 4)}</span>}</label>}
         {canEdit() && (dl.delivered
           ? <button class="btn sm fit" onClick={() => mark(false)}>Bỏ đánh dấu đã giao</button>
           : <button class="btn sm fit" onClick={() => mark(true)}><ICheck size={16} />Đã giao {k}</button>)}
